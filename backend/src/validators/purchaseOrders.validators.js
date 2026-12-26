@@ -72,6 +72,11 @@ function buildPurchaseOrderSchema(lang) {
     items: z.array(itemSchema, { error: t('v.body') })
       .min(1, lang === 'en' ? 'Add at least one product.' : 'أضيفي منتجًا واحدًا على الأقل.')
       .max(50, lang === 'en' ? 'A maximum of 50 different products is allowed per order.' : 'الحد الأقصى 50 منتجًا مختلفًا في الطلب الواحد.'),
+    // Optional (older pages do not send it): one UUID per checkout, so a retried submission is saved only once.
+    clientRequestId: z.preprocess(
+      (value) => blank(typeof value === 'string' ? value.trim().toLowerCase() : value),
+      z.uuid(t('v.body')).optional(),
+    ),
     // Shared anti-bot fields; token authenticity is checked in the controller.
     website: z.unknown().optional(),
     formToken: z.unknown().optional(),

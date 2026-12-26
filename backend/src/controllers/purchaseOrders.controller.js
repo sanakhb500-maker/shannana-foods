@@ -1,9 +1,11 @@
-import { created, fail } from '../utils/apiResponse.js'
+import { created, fail, ok } from '../utils/apiResponse.js'
 import { apiT, langOf } from '../i18n/index.js'
 import { env } from '../config/env.js'
 import { checkFormToken, looksLikeSpam, MIN_FILL_MS } from '../utils/formGuards.js'
 import { getPurchaseOrderSchema } from '../validators/purchaseOrders.validators.js'
-import { createPurchaseOrder, PurchaseOrderValidationError } from '../services/purchaseOrders.service.js'
+import { createPurchaseOrder, PurchaseOrderConflictError, PurchaseOrderValidationError } from '../services/purchaseOrders.service.js'
+
+const orderReference = (id) => `SF-${String(id).padStart(6, '0')}`
 
 const errorsOf = (issues) => issues.map((issue) => ({ field: issue.path.join('.') || 'body', message: issue.message }))
 
@@ -142,18 +144,26 @@ export async function submitPurchaseOrder(req, res) {
   try {
     // WhatsApp is prepared only after the database transaction has committed.
     // Opening the link is a separate customer action; it does not change order status.
-    const order = await createPurchaseOrder(data)
-    const reference = `SF-${String(order.id).padStart(6, '0')}`
+    // A retried submission (same clientRequestId, same content) gets the saved order back with 200 instead of 201.
+    const { order, replayed } = await createPurchaseOrder(data)
+    const reference = orderReference(order.id)
     const whatsappMessage = buildOrderWhatsAppMessage({ lang, reference, customer: data, items: order.items })
     const whatsappUrl = buildWhatsAppUrl(whatsappMessage)
 
-    return created(res, {
+    const body = {
       message: lang === 'en' ? 'Your purchase order has been received.' : 'تم استلام طلب الشراء بنجاح.',
       order: { reference, status: order.status, createdAt: order.createdAt, whatsappUrl },
-    })
+    }
+    return replayed ? ok(res, body) : created(res, body)
   } catch (error) {
     if (error instanceof PurchaseOrderValidationError) {
       return fail(res, 400, t('form.fixFields'), [{ field: error.field, message: businessErrorMessage(error.code, lang) }])
+    }
+    if (error instanceof PurchaseOrderConflictError) {
+      const reference = orderReference(error.existingOrderId)
+      return fail(res, 409, lang === 'en'
+        ? `An order was already sent from this checkout (${reference}) with different details. Submit again to send a new order.`
+        : `سبق إرسال طلب من هذه الصفحة (${reference}) بتفاصيل مختلفة. أعيدي الإرسال لإرسال طلب جديد.`)
     }
     throw error
   }

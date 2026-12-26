@@ -19,6 +19,11 @@ const schema = z.object({
     .default('')
     .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // إرسال الطلبات إلى ERP. مطفأ افتراضيًا: الطلبات تُحفظ بحالة pending ولا يُرسل شيء حتى يُفعَّل صراحةً.
+  ERP_SYNC_ENABLED: z
+    .enum(['true', 'false', '1', '0', ''], { error: 'true أو false فقط' })
+    .default('false')
+    .transform((v) => v === 'true' || v === '1'),
 })
 
 const parsed = schema.safeParse(process.env)

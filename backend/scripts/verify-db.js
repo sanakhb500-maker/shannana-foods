@@ -14,6 +14,7 @@ const EXPECTED = {
     content_unit: ['g', 'kg', 'ml', 'l'],
     time_unit: ['day', 'month', 'year'],
     purchase_order_status: ['new', 'under_review', 'awaiting_customer_approval', 'confirmed', 'rejected'],
+    erp_sync_status: ['pending', 'synced', 'failed'],
   },
   foreignKeys: {
     products_category_id_fkey: ['products', 'categories', 'RESTRICT'],
@@ -57,6 +58,10 @@ const EXPECTED = {
     'purchase_orders_city_not_blank_chk',
     'purchase_orders_whatsapp_format_chk',
     'purchase_orders_email_format_chk',
+    // Idempotent submission + ERP outbox — W1
+    'purchase_orders_client_request_pair_chk',
+    'purchase_orders_client_request_hash_format_chk',
+    'purchase_orders_erp_sync_attempts_nonnegative_chk',
     // Purchase order items — Phase F1
     'purchase_order_items_product_name_not_blank_chk',
     'purchase_order_items_product_slug_format_chk',
@@ -83,6 +88,9 @@ const EXPECTED = {
     'products_barcode_key',
     'purchase_orders_status_created_at_idx',
     'purchase_orders_phone_created_at_idx',
+    'purchase_orders_public_id_key',
+    'purchase_orders_client_request_id_key',
+    'purchase_orders_erp_sync_status_erp_next_attempt_at_idx',
     'purchase_order_items_order_id_product_id_key',
     'purchase_order_items_product_id_idx',
   ],
@@ -134,6 +142,18 @@ const EXPECTED_COLUMNS = {
     status: C('USER-DEFINED', 'NO', null, null, null, 'purchase_order_status'),
     created_at: C('timestamp with time zone', 'NO'),
     updated_at: C('timestamp with time zone', 'NO'),
+    public_id: C('uuid', 'NO'),
+    client_request_id: C('uuid'),
+    client_request_hash: C('character', 'YES', 64),
+    erp_sync_status: C('USER-DEFINED', 'YES', null, null, null, 'erp_sync_status'),
+    erp_sync_attempts: C('integer', 'NO'),
+    erp_next_attempt_at: C('timestamp with time zone'),
+    erp_locked_until: C('timestamp with time zone'),
+    erp_last_attempt_at: C('timestamp with time zone'),
+    erp_last_error: C('character varying', 'YES', 500),
+    erp_synced_at: C('timestamp with time zone'),
+    erp_incoming_order_id: C('integer'),
+    erp_reference: C('character varying', 'YES', 40),
   },
   purchase_order_items: {
     id: C('integer', 'NO'),
@@ -245,6 +265,13 @@ try {
     FROM _prisma_migrations WHERE migration_name = '20261118193000_add_purchase_orders'
   `
   line(migration.length === 1 && migration[0].done === true, '20261118193000_add_purchase_orders مطبّقة')
+
+  console.log('\n[Migration W1 — ERP outbox]')
+  const outboxMigration = await prisma.$queryRaw`
+    SELECT migration_name AS name, finished_at IS NOT NULL AS done
+    FROM _prisma_migrations WHERE migration_name = '20261226120000_add_erp_sync_outbox'
+  `
+  line(outboxMigration.length === 1 && outboxMigration[0].done === true, '20261226120000_add_erp_sync_outbox مطبّقة')
 
   console.log(failures === 0 ? '\n🎉 قاعدة البيانات مطابقة للمخطط المعتمد' : `\n⚠️ ${failures} فحص(ات) فاشل(ة)`)
 } catch (error) {

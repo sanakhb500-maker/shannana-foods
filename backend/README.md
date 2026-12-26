@@ -35,6 +35,15 @@ npm run dev
 | `npm run db:status` | حالة migrations (مطبَّقة / معلّقة) |
 | `npm run db:verify` | فحص الجداول وenums وFK وCHECK وindexes مقابل المعتمد |
 | `npm run db:drift` | يقارن القاعدة بـ schema.prisma (خروج 0 = مطابقة تامة) |
+| `npm test` | اختبارات node:test على PostgreSQL حقيقية (شاهد الفقرة التالية) |
+
+## الاختبارات
+الاختبارات تكتب في قاعدة بيانات، لذلك تعمل **فقط** على قاعدة اختبار مستقلة يحددها `TEST_DATABASE_URL`، ويجب أن ينتهي اسمها بـ `_test` (وإلا ترفض العمل). لا تستعمل `DATABASE_URL` ولا ملف `.env`، ولا تلمس قاعدة الإنتاج.
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/shannana_test"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL; npx prisma migrate deploy   # مرة واحدة، وبعد كل migration جديدة
+npm test
+```
 
 ## البنية
 ```

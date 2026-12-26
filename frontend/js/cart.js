@@ -123,6 +123,9 @@
     return String(value).replace(/\{(\w+)\}/g, (_, keyName) => (keyName in vars ? vars[keyName] : `{${keyName}}`));
   };
   const STORAGE_KEY = 'shannana.purchase-cart.v1';
+  // One id per checkout attempt. It survives a retry and a page reload (sessionStorage) until the server
+  // confirms the save, so a submission whose response was lost cannot create a second order.
+  const REQUEST_ID_KEY = 'shannana.checkout-request.v1';
   const MAX_PRODUCTS = 50;
   const MAX_QTY = 1_000_000;
   const nf = new Intl.NumberFormat('en-US');
@@ -139,6 +142,7 @@
     formToken: '',
     tokenIssuedAt: 0,
     submitting: false,
+    requestId: '',
     toastTimer: null,
   };
 
@@ -177,6 +181,29 @@
     } catch {
       return [];
     }
+  }
+
+  function newRequestId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  function currentRequestId() {
+    let id = '';
+    try { id = sessionStorage.getItem(REQUEST_ID_KEY) || ''; } catch { /* storage blocked: keep it in memory */ }
+    if (!/^[0-9a-f-]{36}$/i.test(id)) id = state.requestId || newRequestId();
+    state.requestId = id;
+    try { sessionStorage.setItem(REQUEST_ID_KEY, id); } catch { /* memory only */ }
+    return id;
+  }
+
+  function resetRequestId() {
+    state.requestId = '';
+    try { sessionStorage.removeItem(REQUEST_ID_KEY); } catch { /* memory only */ }
   }
 
   function persist() {
@@ -488,6 +515,7 @@
 
       const payload = {
         lang: LANG,
+        clientRequestId: currentRequestId(),
         formToken: state.formToken,
         website: formValue('website'),
         customerName: formValue('customerName'),
@@ -514,11 +542,14 @@
       let body;
       try { body = await response.json(); } catch { body = {}; }
       if (!response.ok || !body.success || !body.data?.order?.reference) {
+        // 409: this checkout id was already used for an order with other details; the next submit starts a new order.
+        if (response.status === 409) resetRequestId();
         showServerErrors(body);
         return;
       }
 
       // Clear only after the backend has confirmed that the order was saved.
+      resetRequestId();
       state.items = [];
       persist();
       checkoutForm.reset();

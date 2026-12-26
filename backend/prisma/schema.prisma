@@ -106,6 +106,17 @@ enum PurchaseOrderStatus {
   @@map("purchase_order_status")
 }
 
+/// حالة إرسال الطلب إلى نظام ERP (Transactional Outbox).
+/// pending: بانتظار الإرسال (أو إعادة المحاولة)؛ synced: استلمه ERP؛ failed: فشل نهائي يحتاج تدخلًا يدويًا.
+/// NULL على الطلب = طلب قديم لم يُدرج في المزامنة.
+enum ErpSyncStatus {
+  pending
+  synced
+  failed
+
+  @@map("erp_sync_status")
+}
+
 // ----------------------------------------------------------------------------
 // users — مدراء لوحة الإدارة
 // ----------------------------------------------------------------------------
@@ -290,10 +301,31 @@ model PurchaseOrder {
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  // معرّف عام ثابت للطلب بين الأنظمة (ExternalId في ERP). لا يعتمد على الترقيم التلقائي.
+  publicId           String   @unique @default(dbgenerated("gen_random_uuid()")) @map("public_id") @db.Uuid
+  // معرّف يولّده المتصفح لكل عملية checkout: إعادة إرسال الطلب نفسه تُرجع الطلب المحفوظ ولا تنشئ طلبًا ثانيًا.
+  clientRequestId    String?  @unique @map("client_request_id") @db.Uuid
+  // بصمة SHA-256 لمحتوى الطلب، لكشف استعمال clientRequestId نفسه مع محتوى مختلف.
+  clientRequestHash  String?  @map("client_request_hash") @db.Char(64)
+
+  // ---- Outbox: إرسال الطلب إلى ERP (يعمل فقط عند ERP_SYNC_ENABLED=true) ----
+  erpSyncStatus      ErpSyncStatus? @map("erp_sync_status")
+  erpSyncAttempts    Int            @default(0) @map("erp_sync_attempts")
+  erpNextAttemptAt   DateTime?      @map("erp_next_attempt_at") @db.Timestamptz(3)
+  erpLockedUntil     DateTime?      @map("erp_locked_until") @db.Timestamptz(3)
+  erpLastAttemptAt   DateTime?      @map("erp_last_attempt_at") @db.Timestamptz(3)
+  // وصف تقني مختصر لآخر خطأ، بدون أي بيانات شخصية
+  erpLastError       String?        @map("erp_last_error") @db.VarChar(500)
+  erpSyncedAt        DateTime?      @map("erp_synced_at") @db.Timestamptz(3)
+  // ما يعيده ERP عند الاستلام
+  erpIncomingOrderId Int?           @map("erp_incoming_order_id")
+  erpReference       String?        @map("erp_reference") @db.VarChar(40)
+
   items PurchaseOrderItem[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([phone, createdAt(sort: Desc)])
+  @@index([erpSyncStatus, erpNextAttemptAt])
   @@map("purchase_orders")
 }
 

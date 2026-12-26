@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { prisma } from '../config/prisma.js'
 
 const MAX_INT = 2_147_483_647
@@ -11,11 +12,100 @@ export class PurchaseOrderValidationError extends Error {
   }
 }
 
+/** The same clientRequestId was already used for an order with different content. */
+export class PurchaseOrderConflictError extends Error {
+  constructor(existingOrderId) {
+    super('CLIENT_REQUEST_CONFLICT')
+    this.name = 'PurchaseOrderConflictError'
+    this.code = 'CLIENT_REQUEST_CONFLICT'
+    this.existingOrderId = existingOrderId
+  }
+}
+
+const ORDER_RESULT_SELECT = {
+  id: true,
+  publicId: true,
+  status: true,
+  createdAt: true,
+  clientRequestHash: true,
+  items: {
+    select: {
+      productName: true,
+      productNameEn: true,
+      cartonQuantity: true,
+      unitQuantity: true,
+      unitsPerCarton: true,
+      totalUnits: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+}
+
+/**
+ * SHA-256 of the order content as validated (customer fields + items sorted by product).
+ * Two submissions with the same clientRequestId must carry the same fingerprint to count as a retry.
+ */
+export function requestFingerprint(data) {
+  const field = (value) => (value === undefined || value === '' ? null : value)
+  const canonical = {
+    customerName: field(data.customerName),
+    phone: field(data.phone),
+    businessName: field(data.businessName),
+    city: field(data.city),
+    area: field(data.area),
+    address: field(data.address),
+    email: field(data.email),
+    whatsapp: field(data.whatsapp),
+    customerNote: field(data.customerNote),
+    items: [...data.items]
+      .map((item) => [item.productId, item.cartonQuantity, item.unitQuantity])
+      .sort((a, b) => a[0] - b[0]),
+  }
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+}
+
+function replayOrConflict(existing, fingerprint) {
+  if (existing.clientRequestHash !== fingerprint) throw new PurchaseOrderConflictError(existing.id)
+  const { clientRequestHash: _hash, ...order } = existing
+  return { order, replayed: true }
+}
+
+const findByClientRequest = (clientRequestId) =>
+  prisma.purchaseOrder.findUnique({ where: { clientRequestId }, select: ORDER_RESULT_SELECT })
+
 /**
  * Save a guest purchase order and its item snapshots atomically.
  * Prices remain NULL in this phase, and inventory is never changed here.
+ *
+ * Idempotent when data.clientRequestId is given: a retry of the same submission returns the order already
+ * saved ({ replayed: true }) instead of creating a second one; the same id with different content is refused.
+ * Every new order is queued for the ERP outbox (erpSyncStatus = pending) in the same transaction; nothing is
+ * sent from here, the outbox worker does that only when ERP_SYNC_ENABLED is on.
  */
 export async function createPurchaseOrder(data) {
+  const clientRequestId = data.clientRequestId ?? null
+  const fingerprint = clientRequestId ? requestFingerprint(data) : null
+
+  if (clientRequestId) {
+    const existing = await findByClientRequest(clientRequestId)
+    if (existing) return replayOrConflict(existing, fingerprint)
+  }
+
+  try {
+    const order = await insertPurchaseOrder(data, clientRequestId, fingerprint)
+    const { clientRequestHash: _hash, ...result } = order
+    return { order: result, replayed: false }
+  } catch (error) {
+    // Two identical submissions raced past the lookup above: the unique index let only one in.
+    if (clientRequestId && error?.code === 'P2002') {
+      const existing = await findByClientRequest(clientRequestId)
+      if (existing) return replayOrConflict(existing, fingerprint)
+    }
+    throw error
+  }
+}
+
+function insertPurchaseOrder(data, clientRequestId, fingerprint) {
   return prisma.$transaction(async (tx) => {
     const productIds = data.items.map((item) => item.productId)
     const products = await tx.product.findMany({
@@ -77,24 +167,13 @@ export async function createPurchaseOrder(data) {
         whatsapp: data.whatsapp ?? null,
         customerNote: data.customerNote ?? null,
         status: 'new',
+        clientRequestId,
+        clientRequestHash: fingerprint,
+        erpSyncStatus: 'pending',
+        erpNextAttemptAt: new Date(),
         items: { create: itemSnapshots },
       },
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        items: {
-          select: {
-            productName: true,
-            productNameEn: true,
-            cartonQuantity: true,
-            unitQuantity: true,
-            unitsPerCarton: true,
-            totalUnits: true,
-          },
-          orderBy: { id: 'asc' },
-        },
-      },
+      select: ORDER_RESULT_SELECT,
     })
   })
 }

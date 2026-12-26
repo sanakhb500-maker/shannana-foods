@@ -20,7 +20,8 @@
     "db:verify": "node --disable-warning=ExperimentalWarning scripts/verify-db.js",
     "db:seed": "node --disable-warning=ExperimentalWarning prisma/seed.js",
     "db:seed:verify": "node --disable-warning=ExperimentalWarning scripts/verify-seed.js",
-    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code"
+    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "dependencies": {
     "@digicole/pdfmake-rtl": "^2.1.2",
