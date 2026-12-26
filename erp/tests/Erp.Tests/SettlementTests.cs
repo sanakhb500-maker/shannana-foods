@@ -259,7 +259,9 @@ public class SettlementTests(ErpFactory factory) : IClassFixture<ErpFactory>
         Assert.Equal(10m, ageing.GetProperty("current").GetDecimal());
         Assert.Equal(50m, ageing.GetProperty("total").GetDecimal());
 
-        var sale = await SalesInvoiceAsync(s, customer, item, 25, Local, null, due: "2026-11-20"); // a week late
+        // a week late, relative to the server's clock (UTC), so the bucket does not drift as the calendar moves on
+        var weekAgo = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-7).ToString("yyyy-MM-dd");
+        var sale = await SalesInvoiceAsync(s, customer, item, 25, Local, null, due: weekAgo);
         var sAgeing = (await OkAsync(s, HttpMethod.Get, "/api/v1/sales/ageing")).EnumerateArray().First(r => r.GetProperty("partyId").GetInt32() == customer);
         Assert.Equal(25m, sAgeing.GetProperty("days1To30").GetDecimal());
         Assert.Equal(sale, (await OkAsync(s, HttpMethod.Get, $"/api/v1/sales/open-invoices?customerId={customer}"))[0].GetProperty("invoiceId").GetInt32());

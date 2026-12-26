@@ -11,21 +11,53 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Erp.Tests;
 
+/// <summary>
+/// The app under test with its own throw-away database. By default that is EF InMemory (fast, no setup).
+/// When the environment variable ERP_TEST_SQLSERVER holds a SQL Server connection string (server + login, no database),
+/// every factory instead gets a fresh real SQL Server database, built by the app's own migrations at startup and dropped on dispose.
+/// That lane checks what InMemory cannot: migrations, unique/filtered indexes, check constraints, row versions and transactions.
+/// </summary>
 public class ErpFactory : WebApplicationFactory<Program>
 {
-    private readonly string _db = "erp-tests-" + Guid.NewGuid();
+    public const string SqlServerVariable = "ERP_TEST_SQLSERVER";
+
+    private readonly string _db = "erp-tests-" + Guid.NewGuid().ToString("N");
+    private readonly string? _sqlServer = Environment.GetEnvironmentVariable(SqlServerVariable) is { Length: > 0 } cs ? cs : null;
+
+    /// <summary>True when the tests run against a real SQL Server.</summary>
+    public static bool UsesSqlServer => Environment.GetEnvironmentVariable(SqlServerVariable) is { Length: > 0 };
+
+    private string SqlConnectionString => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(_sqlServer) { InitialCatalog = _db }.ConnectionString;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development"); // brings dev Jwt key + seeded admin from appsettings.Development.json
         builder.UseSetting("Storage:ProofsPath", Path.Combine(Path.GetTempPath(), "erp-proofs-" + Guid.NewGuid().ToString("N"))); // proof files of the driver tests
         builder.UseSetting("RateLimit:LoginPermitLimit", "10000"); // every test logs in; the limiter itself is exercised in production only
+        if (_sqlServer is not null) builder.UseSetting("ConnectionStrings:Default", SqlConnectionString);
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<DbContextOptions<AppDbContext>>();
             s.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            s.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(_db));
+            if (_sqlServer is not null) s.AddDbContext<AppDbContext>(o => o.UseSqlServer(SqlConnectionString));
+            else s.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(_db));
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing || _sqlServer is null) return;
+        try
+        {
+            Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(_sqlServer);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"IF DB_ID(N'{_db}') IS NOT NULL BEGIN ALTER DATABASE [{_db}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_db}]; END";
+            cmd.ExecuteNonQuery();
+        }
+        catch { /* a leftover test database is harmless; never fail a test run on cleanup */ }
     }
 }
 

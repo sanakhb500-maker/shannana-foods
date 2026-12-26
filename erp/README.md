@@ -20,7 +20,7 @@ src/Erp.Domain          entities, roles and policies
 src/Erp.Application     response envelope, validators (FluentValidation)
 src/Erp.Infrastructure  EF Core DbContext + migrations, Identity, JWT, seeder
 src/Erp.Api             controllers, auth, CSRF, serves the Angular build from wwwroot
-tests/Erp.Tests         xUnit integration tests (in-memory DB)
+tests/Erp.Tests         xUnit integration tests (in-memory DB, or real SQL Server via ERP_TEST_SQLSERVER)
 web/                    Angular app (proxy to the API in dev)
 ```
 
@@ -155,6 +155,12 @@ The ERP follows the website's design (`frontend/css/style.css`): cream backgroun
 cd erp
 dotnet test
 ```
+By default the tests use EF InMemory. To run the same suite against a **real SQL Server** (migrations, unique/filtered indexes, check constraints, row versions and transactions are only checked there), set `ERP_TEST_SQLSERVER` to a connection string with a server and a login but **no database**. Each test class then gets its own `erp-tests-<guid>` database, built by the migrations and dropped afterwards. Use a development server only, never production.
+```powershell
+$env:ERP_TEST_SQLSERVER = "Server=localhost;Trusted_Connection=True;TrustServerCertificate=True"   # e.g. SQL Server Express / LocalDB on the dev machine
+dotnet test
+```
+Changes to the data model (new tables, indexes, concurrency) must pass in both modes before they are merged.
 
 ## Database changes
 ```powershell
