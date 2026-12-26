@@ -67,7 +67,10 @@ builder.Services.AddIdentityCore<AppUser>(o =>
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddRoles<AppRole>()
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    // AddIdentityCore registers no token providers (AddIdentity does). The admin's password reset needs the "Default" one
+    // (GeneratePasswordResetTokenAsync + ResetPasswordAsync). The token is made and used inside the same request.
+    .AddDefaultTokenProviders();
 
 builder.Services.Configure<JwtOptions>(cfg.GetSection(JwtOptions.Section));
 builder.Services.AddSingleton<ITokenService, TokenService>();
