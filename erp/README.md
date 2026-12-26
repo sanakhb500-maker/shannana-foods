@@ -147,6 +147,15 @@ Delivery drivers use a mobile app (`erp/mobile`, Flutter) instead of the web ERP
 - **Proof files** are stored under `Storage:ProofsPath` (default `App_Data/proofs`, outside `wwwroot`, never served directly); ERP staff open them from the Trips screen (`/api/v1/stopproofs/{id}`, needs sales-view rights).
 - **Development:** CORS for `localhost` origins is enabled only in Development (for the Flutter web preview).
 
+## Website orders (integration)
+The public website sends its guest orders to the ERP. For now the ERP only **stores** them: it creates no customer, item or sales order, reserves or moves no stock and posts nothing to the books. Reviewing them and turning them into sales orders come later, once the business rules are settled.
+- **Account:** create one user with the **Integration** role only (it cannot be combined with another role). It is locked to `/api/v1/integration`: every other `/api` call returns 403 and the web login refuses it. Give its email and password to the website's configuration, never in a repository.
+- **Sign-in:** the same `POST /api/v1/auth/token` as the driver app (bearer token, no cookie, no CSRF; 5 wrong passwords lock the account for 15 minutes).
+- **`POST /api/v1/integration/incoming-orders`**: the order as the customer sent it (`externalId` = the website's public id, `externalReference` = `SF-…`, customer fields, lines with the website's product id, cartons, single units, units per carton and total units). The ERP gives it its own number `WEB-000001`.
+  - `201` the first time; `200` with the same answer when the same order is sent again (a lost response is safe to retry); `409` when the same `externalId` arrives with different content; `400` for invalid content (nothing stored). Anything 5xx is temporary: send again later.
+  - `externalId` is unique in the database, so parallel resends still store one order.
+- **Staff:** `GET /api/v1/incoming-orders` and `GET /api/v1/incoming-orders/{id}` (sales-view rights), read only. No screen yet.
+
 ## Look and feel
 The ERP follows the website's design (`frontend/css/style.css`): cream background, brand red `#a8202c`, olive `#718c3f`, Cairo, 20px cards, pill buttons, a dark ink sidebar with the logo. All colors, radii and shadows are CSS variables at the top of `web/src/styles.scss` (light and dark sets), so a palette change is made in one place.
 
@@ -155,7 +164,7 @@ The ERP follows the website's design (`frontend/css/style.css`): cream backgroun
 cd erp
 dotnet test
 ```
-By default the tests use EF InMemory. To run the same suite against a **real SQL Server** (migrations, unique/filtered indexes, check constraints, row versions and transactions are only checked there), set `ERP_TEST_SQLSERVER` to a connection string with a server and a login but **no database**. Each test class then gets its own `erp-tests-<guid>` database, built by the migrations and dropped afterwards. Use a development server only, never production.
+By default the tests use EF InMemory. To run the same suite against a **real SQL Server** (migrations, unique/filtered indexes, check constraints, row versions and transactions are only checked there), set `ERP_TEST_SQLSERVER` to a connection string with a server and a login but **no database**. Each test class then gets its own `erp-tests-<guid>` database, built by the migrations and dropped afterwards. Use a development server only, never production. Tests marked `[SqlServerFact]` (races: parallel resends, numbering under load) need the real server and are reported as skipped on InMemory.
 ```powershell
 $env:ERP_TEST_SQLSERVER = "Server=localhost;Trusted_Connection=True;TrustServerCertificate=True"   # e.g. SQL Server Express / LocalDB on the dev machine
 dotnet test

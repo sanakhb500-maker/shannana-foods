@@ -53,6 +53,7 @@ builder.Services.AddScoped<ISalesService, SalesService>();
 builder.Services.Configure<StorageOptions>(cfg.GetSection(StorageOptions.Section));
 builder.Services.PostConfigure<StorageOptions>(o => o.ProofsPath = Path.GetFullPath(o.ProofsPath, builder.Environment.ContentRootPath));
 builder.Services.AddScoped<IDriverService, DriverService>();
+builder.Services.AddScoped<Erp.Application.Integration.IIncomingOrderService, Erp.Infrastructure.Integration.IncomingOrderService>();
 // The browser preview of the Flutter app (dev only) runs on another localhost port.
 builder.Services.AddCors(o => o.AddPolicy("dev", p => p.SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.IsLoopback).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));

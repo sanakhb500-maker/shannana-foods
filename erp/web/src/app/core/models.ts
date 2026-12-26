@@ -30,7 +30,7 @@ export interface UserDto {
 }
 
 /** Roles, mirrored from Erp.Domain.Common.Roles. */
-export const ROLES = ['Admin', 'Accountant', 'StoreKeeper', 'Purchasing', 'Sales', 'Dispatcher', 'Driver'] as const;
+export const ROLES = ['Admin', 'Accountant', 'StoreKeeper', 'Purchasing', 'Sales', 'Dispatcher', 'Driver', 'Integration'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Who may write each area — mirrors Erp.Domain.Common.Policies (the API is the real enforcement). */

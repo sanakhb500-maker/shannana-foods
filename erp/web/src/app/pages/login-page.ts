@@ -94,6 +94,12 @@ export class LoginPage {
           this.busy.set(false);
           return;
         }
+        // the website's machine account only calls the integration API
+        if (r.data?.roles.includes('Integration')) {
+          void this.auth.logout().then(() => this.error.set(this.i18n.t('login.integrationOnly')));
+          this.busy.set(false);
+          return;
+        }
         void this.router.navigateByUrl('/');
       },
       error: (e) => {

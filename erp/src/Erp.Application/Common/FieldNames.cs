@@ -29,6 +29,15 @@ public static class FieldNames
         ["DeliveryNoteIds"] = ("سندات التسليم", "Delivery notes"), ["Status"] = ("الحالة", "Status"), ["AccountId"] = ("الحساب", "Account"),
         ["Debit"] = ("المدين", "Debit"), ["Credit"] = ("الدائن", "Credit"), ["PartyType"] = ("نوع الطرف", "Party type"), ["PartyId"] = ("الطرف", "Party"),
         ["PurchaseOrderId"] = ("أمر الشراء", "Purchase order"), ["SalesOrderId"] = ("أمر البيع", "Sales order"),
+        // incoming orders (website integration)
+        ["ExternalId"] = ("المعرّف الخارجي", "External id"), ["ExternalReference"] = ("المرجع الخارجي", "External reference"),
+        ["SubmittedAt"] = ("وقت الإرسال", "Submitted at"), ["CustomerName"] = ("اسم العميل", "Customer name"),
+        ["BusinessName"] = ("اسم المحل", "Business name"), ["City"] = ("المدينة", "City"), ["Area"] = ("المنطقة", "Area"),
+        ["WhatsApp"] = ("واتساب", "WhatsApp"), ["CustomerNote"] = ("ملاحظة العميل", "Customer note"),
+        ["ProductId"] = ("المنتج", "Product"), ["ProductSlug"] = ("رابط المنتج", "Product slug"), ["ProductName"] = ("اسم المنتج", "Product name"),
+        ["ProductNameEn"] = ("اسم المنتج (إنجليزي)", "Product name (English)"), ["CartonQuantity"] = ("عدد الكراتين", "Cartons"),
+        ["UnitQuantity"] = ("عدد القطع", "Single units"), ["UnitsPerCarton"] = ("القطع في الكرتونة", "Units per carton"),
+        ["TotalUnits"] = ("إجمالي القطع", "Total units"),
     };
 
     /// <summary>Display name for a property, in the current UI culture (ar / en); falls back to the raw name.</summary>

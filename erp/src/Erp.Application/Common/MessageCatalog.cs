@@ -116,6 +116,14 @@ public static class MessageCatalog
         ("Choose Signature or Photo.", "اختر توقيعًا أو صورة."),
         ("A stop can hold at most 5 proof files.", "تقبل المحطة 5 ملفات إثبات كحد أقصى."),
         ("This account can only use the driver app.", "هذا الحساب مخصص لتطبيق السائق فقط."),
+
+        // ----- integration (orders from the website) -----
+        ("This account can only use the integration API.", "هذا الحساب مخصص لربط الأنظمة فقط."),
+        ("The Integration role cannot be combined with other roles.", "لا يمكن جمع دور الربط مع أدوار أخرى."),
+        ("Order {number} was already received with different content.", "استُلم الطلب {number} سابقًا بمحتوى مختلف."),
+        ("A product may appear only once per order.", "يجوز أن يظهر المنتج مرة واحدة فقط في الطلب."),
+        ("Units per carton is required when cartons are ordered.", "عدد القطع في الكرتونة مطلوب عند طلب كراتين."),
+        ("Total units must equal cartons times units per carton plus single units.", "إجمالي القطع يجب أن يساوي الكراتين × القطع في الكرتونة + القطع المفردة."),
         ("The Driver role needs a linked driver record.", "دور السائق يحتاج إلى سجل سائق مرتبط."),
         ("The driver does not exist.", "السائق غير موجود."),
         ("That driver is already linked to another account.", "هذا السائق مرتبط بحساب آخر."),

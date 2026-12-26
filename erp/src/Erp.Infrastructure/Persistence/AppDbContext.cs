@@ -74,6 +74,10 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
     public DbSet<CustomerReceiptAllocation> CustomerReceiptAllocations => Set<CustomerReceiptAllocation>();
     public DbSet<RevaluationRun> RevaluationRuns => Set<RevaluationRun>();
 
+    // integration (orders received from the website)
+    public DbSet<IncomingOrder> IncomingOrders => Set<IncomingOrder>();
+    public DbSet<IncomingOrderLine> IncomingOrderLines => Set<IncomingOrderLine>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -186,12 +190,51 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
         ConfigureSales(b);
         ConfigureAccounting(b);
         ConfigureExpensesAndSettlement(b);
+        ConfigureIntegration(b);
 
         b.Entity<DocumentSequence>(e =>
         {
             e.HasKey(x => x.Key);
             e.Property(x => x.Key).HasMaxLength(10);
             e.Property(x => x.RowVersion).IsRowVersion();
+        });
+    }
+
+    private static void ConfigureIntegration(ModelBuilder b)
+    {
+        b.Entity<IncomingOrder>(e =>
+        {
+            // one row per order of the sending system: a resend can never create a second one
+            e.HasIndex(x => x.ExternalId).IsUnique();
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.Property(x => x.Source).HasMaxLength(20);
+            e.Property(x => x.ExternalReference).HasMaxLength(30);
+            e.Property(x => x.Number).HasMaxLength(30);
+            e.Property(x => x.PayloadHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
+            e.Property(x => x.Status).HasConversion<int>();
+            e.Property(x => x.CustomerName).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.BusinessName).HasMaxLength(150);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.Area).HasMaxLength(100);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.WhatsApp).HasMaxLength(30);
+            e.Property(x => x.CustomerNote).HasMaxLength(2000);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.IncomingOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<IncomingOrderLine>(e =>
+        {
+            e.Property(x => x.ProductSlug).HasMaxLength(150);
+            e.Property(x => x.ProductName).HasMaxLength(150);
+            e.Property(x => x.ProductNameEn).HasMaxLength(150);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_IncomingOrderLine_Qty", "[CartonQuantity] >= 0 AND [UnitQuantity] >= 0 AND [TotalUnits] > 0");
+                t.HasCheckConstraint("CK_IncomingOrderLine_Carton", "[UnitsPerCarton] IS NULL OR [UnitsPerCarton] > 0");
+            });
         });
     }
 

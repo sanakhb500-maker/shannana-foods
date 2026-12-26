@@ -114,7 +114,8 @@ public class UsersController(UserManager<AppUser> users, AppDbContext db) : Cont
 
     private static string? ValidateRoles(string[]? roles) =>
         roles is null || roles.Length == 0 ? "At least one role is required."
-        : roles.Any(r => !Roles.All.Contains(r)) ? "Unknown role." : null;
+        : roles.Any(r => !Roles.All.Contains(r)) ? "Unknown role."
+        : roles.Contains(Roles.Integration) && roles.Distinct().Count() > 1 ? "The Integration role cannot be combined with other roles." : null;
 
     private static ApiResponse<object> IdentityFail(IdentityResult r) =>
         ApiResponse.Fail("Request failed.", new Dictionary<string, string[]> { ["identity"] = r.Errors.Select(e => e.Description).ToArray() });

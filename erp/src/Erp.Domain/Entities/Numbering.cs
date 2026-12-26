@@ -30,10 +30,13 @@ public static class SequenceKeys
     public const string ExpenseInvoice = "EXP";
     public const string PurchaseReturn = "PRT";
     public const string ExpenseVoucher = "EXV";
+    /// <summary>Orders received from the website (stored only; not a sales document).</summary>
+    public const string IncomingOrder = "WEB";
 
     public static readonly string[] All =
     [
         Transfer, Adjustment, PurchaseOrder, GoodsReceipt, PurchaseInvoice, SupplierPayment,
         SalesOrder, Delivery, SalesInvoice, SalesReturn, CustomerReceipt, Journal, ExpenseInvoice, ExpenseVoucher, PurchaseReturn,
+        IncomingOrder,
     ];
 }

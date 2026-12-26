@@ -21,6 +21,7 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
 /// <summary>
 /// A signed-in user whose ONLY role is Driver may use just the driver app API (and sign in / out). Everything else under /api is refused,
 /// so the many read endpoints that any signed-in user may call (customers, items, ...) stay closed to driver accounts.
+/// An Integration account (the website) is closed in the same way: it may only call the integration API.
 /// </summary>
 public sealed class DriverScopeMiddleware(RequestDelegate next)
 {
@@ -28,16 +29,26 @@ public sealed class DriverScopeMiddleware(RequestDelegate next)
     {
         var path = ctx.Request.Path;
         if (path.StartsWithSegments("/api") && ctx.User.Identity?.IsAuthenticated == true
-            && ctx.User.IsInRole(Erp.Domain.Common.Roles.Driver)
-            && !ctx.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any(c => c.Value != Erp.Domain.Common.Roles.Driver)
-            && !path.StartsWithSegments("/api/v1/driver") && !path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/health"))
+            && !path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/health"))
         {
-            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await ctx.Response.WriteAsJsonAsync(ApiResponse.Fail(MessageCatalog.Localize("This account can only use the driver app.", LanguageMiddleware.Of(ctx))));
-            return;
+            string? refusal = null;
+            if (OnlyRole(ctx, Erp.Domain.Common.Roles.Driver) && !path.StartsWithSegments("/api/v1/driver"))
+                refusal = "This account can only use the driver app.";
+            // Integration is never combined with another role; checked on its own so a mixed account is closed too.
+            else if (ctx.User.IsInRole(Erp.Domain.Common.Roles.Integration) && !path.StartsWithSegments("/api/v1/integration"))
+                refusal = "This account can only use the integration API.";
+            if (refusal is not null)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(ApiResponse.Fail(MessageCatalog.Localize(refusal, LanguageMiddleware.Of(ctx))));
+                return;
+            }
         }
         await next(ctx);
     }
+
+    private static bool OnlyRole(HttpContext ctx, string role) =>
+        ctx.User.IsInRole(role) && !ctx.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any(c => c.Value != role);
 }
 
 /// <summary>

@@ -10,9 +10,14 @@ public static class Roles
     public const string Dispatcher = "Dispatcher";
     /// <summary>A delivery driver. Uses only the mobile app API (see DriverScopeMiddleware); linked to a Driver record.</summary>
     public const string Driver = "Driver";
+    /// <summary>
+    /// A machine account for another system (the website). It may only call the integration API (see DriverScopeMiddleware)
+    /// and cannot be combined with any other role.
+    /// </summary>
+    public const string Integration = "Integration";
 
     public static readonly string[] All =
-        [Admin, Accountant, StoreKeeper, Purchasing, Sales, Dispatcher, Driver];
+        [Admin, Accountant, StoreKeeper, Purchasing, Sales, Dispatcher, Driver, Integration];
 }
 
 /// <summary>Authorization policy names. Each maps to the roles allowed to WRITE that area (everyone signed-in can read).</summary>
@@ -39,6 +44,7 @@ public static class Policies
     public const string ManageAccounting = "Manage.Accounting";
     public const string ManageExpenseInvoices = "Manage.ExpenseInvoices";
     public const string DriverApp = "Driver.App";
+    public const string IntegrationApi = "Integration.Api";
 
     public static readonly IReadOnlyDictionary<string, string[]> Map = new Dictionary<string, string[]>
     {
@@ -65,5 +71,6 @@ public static class Policies
         [ManageAccounting] = [Roles.Admin, Roles.Accountant],
         [ManageExpenseInvoices] = [Roles.Admin, Roles.Accountant, Roles.Purchasing],
         [DriverApp] = [Roles.Driver],
+        [IntegrationApi] = [Roles.Integration],
     };
 }

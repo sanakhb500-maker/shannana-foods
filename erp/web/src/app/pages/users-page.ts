@@ -99,6 +99,9 @@ import { ROLES, UserDto } from '../core/models';
                 </div>
                 <small class="hint">{{ i18n.t('users.rolesHint') }}</small>
               </div>
+              @if (form.roles.includes('Integration')) {
+                <small class="hint wide">{{ i18n.t('users.integrationHint') }}</small>
+              }
               @if (form.roles.includes('Driver')) {
                 <div class="field wide">
                   <label for="u-driver">{{ i18n.t('users.driver') }} <span class="req">*</span></label>
