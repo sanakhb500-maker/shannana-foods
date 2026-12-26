@@ -1,0 +1,18 @@
+/* شاشة مزامنة ERP: تبني على purchase-orders.css */
+.sync-summary .sync-card { font:inherit; text-align:start; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+.sync-summary .sync-card:hover, .sync-summary .sync-card.active { border-color:var(--red-soft); box-shadow:0 10px 24px rgba(36,30,26,.08); }
+.sync-summary .sync-card.attention strong { color:var(--red); }
+.sync-banner { margin-bottom:14px; padding:12px 16px; border-radius:14px; border:1px solid var(--line); background:#fff; font-size:13px; line-height:1.8; }
+.sync-banner.on { border-color:#cfdcb4; background:#f4f7ec; }
+.sync-banner.off { border-color:#ecc9cd; background:#fbf0f1; color:var(--red-deep, #7d1821); }
+.sync-banner b { font-weight:900; }
+.sync-table { min-width:1080px; }
+.sync-status.sync-pending { background:#f5ecd9; color:#8a6410; }
+.sync-status.sync-retrying { background:#f7e3e5; color:var(--red); }
+.sync-status.sync-synced { background:#e9efdc; color:var(--olive-dark); }
+.sync-status.sync-failed { background:var(--red); color:#fff; }
+.sync-status.sync-not_queued { background:#ece6dd; color:#70665d; }
+.sync-sending { display:block; margin-top:4px; color:#345b88; font-size:12px; font-weight:800; }
+.sync-error { display:block; max-width:300px; color:var(--ink); font-size:12px; direction:ltr; text-align:left; overflow-wrap:anywhere; }
+.sync-hint { display:block; max-width:300px; margin-top:4px; color:var(--muted); font-size:12px; line-height:1.7; }
+.sync-action { padding:6px 13px; font-size:12px; white-space:nowrap; }

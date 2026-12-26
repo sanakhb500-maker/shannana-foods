@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>مزامنة ERP | شنانة فودز</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/purchase-orders.css">
+  <link rel="stylesheet" href="/admin/erp-sync.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
+      <div class="side-brand"><strong>شنانة فودز</strong><span>لوحة الإدارة</span></div>
+      <nav class="side-nav">
+        <a class="nav-item" href="/admin"><span class="nav-symbol" aria-hidden="true">⌂</span>لوحة التحكم</a>
+        <a class="nav-item" href="/admin/products"><span class="nav-symbol" aria-hidden="true">▣</span>المنتجات</a>
+        <a class="nav-item" href="/admin/categories"><span class="nav-symbol" aria-hidden="true">◇</span>التصنيفات</a>
+        <a class="nav-item" href="/admin/inquiries"><span class="nav-symbol" aria-hidden="true">✉</span>الاستفسارات</a>
+        <a class="nav-item" href="/admin/distribution"><span class="nav-symbol" aria-hidden="true">⇄</span>طلبات التوزيع</a>
+        <a class="nav-item" data-purchase-orders-nav href="/admin/purchase-orders"><span class="nav-symbol" aria-hidden="true">🛒</span>طلبات الشراء</a>
+      </nav>
+      <div class="side-foot">
+        <a class="nav-item" href="/" target="_blank" rel="noopener"><span class="nav-symbol" aria-hidden="true">↗</span>عرض الموقع</a>
+        <button class="nav-item" id="logoutBtn" type="button"><span class="nav-symbol" aria-hidden="true">⇥</span>تسجيل الخروج</button>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="فتح القائمة" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <h1>مزامنة ERP</h1>
+        <div class="user-chip">
+          <div class="who"><b id="userName">…</b><small id="userEmail" dir="ltr"></small></div>
+          <div class="avatar" id="avatar" aria-hidden="true">·</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <div>
+            <h2 class="greeting">مزامنة طلبات الموقع مع ERP</h2>
+            <p class="greeting-sub">هل وصل كل طلب إلى نظام ERP؟ الطلبات تُرسل تلقائيًا، وتُعاد المحاولة وحدها عند انقطاع الاتصال. الطلب الفاشل نهائيًا يحتاج مراجعة ثم إعادة إرسال من هنا.</p>
+          </div>
+          <button class="btn btn-ghost" id="refreshBtn" type="button">↻ تحديث</button>
+        </div>
+
+        <div class="sync-banner" id="syncBanner" role="status" hidden></div>
+
+        <div class="po-summary sync-summary" aria-label="ملخص حالات الإرسال">
+          <button class="po-summary-card sync-card attention" type="button" data-filter="attention"><span>تحتاج انتباه</span><strong id="attentionCount">—</strong></button>
+          <button class="po-summary-card sync-card" type="button" data-filter="pending"><span>بانتظار الإرسال</span><strong id="pendingCount">—</strong></button>
+          <button class="po-summary-card sync-card" type="button" data-filter="synced"><span>وصلت إلى ERP</span><strong id="syncedCount">—</strong></button>
+          <button class="po-summary-card sync-card" type="button" data-filter="failed"><span>فشلت</span><strong id="failedCount">—</strong></button>
+        </div>
+
+        <div class="toolbar po-toolbar">
+          <input id="search" type="search" placeholder="بحث برقم الطلب أو العميل أو الهاتف أو المحل…" maxlength="100" aria-label="بحث في الطلبات" />
+          <select id="statusFilter" aria-label="تصفية حسب حالة الإرسال">
+            <option value="all">كل الطلبات</option>
+            <option value="attention">تحتاج انتباه</option>
+            <option value="pending">بانتظار الإرسال</option>
+            <option value="retrying">تُعاد محاولتها</option>
+            <option value="synced">وصلت إلى ERP</option>
+            <option value="failed">فشلت (تحتاج مراجعة)</option>
+            <option value="not_queued">طلبات قديمة خارج المزامنة</option>
+          </select>
+          <span class="count" id="count" aria-live="polite"></span>
+        </div>
+
+        <div class="alert" id="pageError" role="alert" hidden></div>
+        <div class="table-wrap po-table-wrap">
+          <table class="tbl po-table sync-table" id="ordersTable">
+            <thead><tr><th>رقم الطلب</th><th>العميل / المحل</th><th>حالة الإرسال</th><th>المحاولات</th><th>مرجع ERP</th><th>آخر خطأ</th><th>إجراء</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="empty" id="empty" hidden>لا توجد طلبات مطابقة.</div>
+          <div class="empty" id="loading">جارٍ التحميل…</div>
+          <div class="pagination" id="pagination" hidden>
+            <button class="btn btn-ghost sm" id="prevPage" type="button">السابق</button>
+            <span id="pageLabel"></span>
+            <button class="btn btn-ghost sm" id="nextPage" type="button">التالي</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/admin/admin-common.js" defer></script>
+  <script src="/admin/erp-sync.js" defer></script>
+</body>
+</html>

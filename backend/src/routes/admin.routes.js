@@ -9,6 +9,7 @@ import { adminProductTechnicalSheet } from '../controllers/technicalSheet.contro
 import * as categories from '../controllers/adminCategories.controller.js'
 import * as forms from '../controllers/adminForms.controller.js'
 import * as purchaseOrders from '../controllers/adminPurchaseOrders.controller.js'
+import * as erpSync from '../controllers/adminErpSync.controller.js'
 
 // كل ما تحت /api/admin يتطلب جلسة admin + فحص Origin للطلبات غير الآمنة.
 const router = Router()
@@ -48,5 +49,9 @@ router.patch('/distribution-requests/:id', forms.setDistributionStatus)
 router.get('/purchase-orders', purchaseOrders.list)
 router.get('/purchase-orders/:id', purchaseOrders.getOne)
 router.patch('/purchase-orders/:id', purchaseOrders.update)
+
+// مزامنة الطلبات مع ERP: حالة الإرسال والأخطاء، وإعادة إدراج طلب في قائمة الإرسال.
+router.get('/erp-sync', erpSync.list)
+router.post('/erp-sync/:id/retry', erpSync.retry)
 
 export default router

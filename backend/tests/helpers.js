@@ -75,3 +75,25 @@ export function orderData(fixture, overrides = {}) {
     ...overrides,
   }
 }
+
+/** An active admin account in the test database and a session cookie for it, signed by the site's own session code. */
+export async function createAdminSession() {
+  const { default: argon2 } = await import('argon2')
+  const { signSession, COOKIE_NAME } = await import('../src/services/auth.service.js')
+  const user = await prisma.user.create({
+    data: { name: 'Test admin', email: `admin-${crypto.randomBytes(4).toString('hex')}@test.local`, passwordHash: await argon2.hash(crypto.randomBytes(16).toString('hex')) },
+  })
+  return {
+    user,
+    cookie: `${COOKIE_NAME}=${signSession(user)}`,
+    cleanup: () => prisma.user.delete({ where: { id: user.id } }),
+  }
+}
+
+/** Starts the site on a random local port. */
+export async function startApp() {
+  const { createApp } = await import('../src/app.js')
+  const server = createApp().listen(0, '127.0.0.1')
+  await new Promise((resolve) => server.once('listening', resolve))
+  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((resolve) => server.close(resolve)) }
+}

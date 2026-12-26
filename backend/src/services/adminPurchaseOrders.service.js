@@ -31,29 +31,30 @@ export class PurchaseOrderTransitionError extends Error {
 function buildWhere({ status, search }) {
   const where = {}
   if (status !== 'all') where.status = status
-
-  if (search) {
-    const or = [
-      { customerName: contains(search) },
-      { businessName: contains(search) },
-      { phone: contains(search) },
-      { whatsapp: contains(search) },
-      { email: contains(search) },
-      { city: contains(search) },
-      { area: contains(search) },
-    ]
-
-    const referenceMatch = search.match(/^SF-(\d+)$/i)
-    const numericMatch = search.match(/^\d+$/)
-    const idText = referenceMatch?.[1] ?? numericMatch?.[0]
-    if (idText) {
-      const id = Number(idText)
-      if (Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647) or.push({ id })
-    }
-    where.OR = or
-  }
-
+  if (search) where.OR = searchConditions(search)
   return where
+}
+
+/** Search by SF-number / id, customer, business, phone, WhatsApp, email, city or area. Shared with the ERP sync screen. */
+export function searchConditions(search) {
+  const or = [
+    { customerName: contains(search) },
+    { businessName: contains(search) },
+    { phone: contains(search) },
+    { whatsapp: contains(search) },
+    { email: contains(search) },
+    { city: contains(search) },
+    { area: contains(search) },
+  ]
+
+  const referenceMatch = search.match(/^SF-(\d+)$/i)
+  const numericMatch = search.match(/^\d+$/)
+  const idText = referenceMatch?.[1] ?? numericMatch?.[0]
+  if (idText) {
+    const id = Number(idText)
+    if (Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647) or.push({ id })
+  }
+  return or
 }
 
 export async function listPurchaseOrders({ status, search, page, pageSize }) {

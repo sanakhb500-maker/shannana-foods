@@ -14,7 +14,7 @@ export function createAdminPages(frontendDir) {
   const sendPage = (res, file) => res.sendFile(path.join(dir, file), { headers: { 'Cache-Control': 'no-store' } })
 
   // صفحات محمية بالجلسة: المسار → ملف HTML
-  const pages = { '/': 'dashboard.html', '/products': 'products.html', '/categories': 'categories.html', '/inquiries': 'inquiries.html', '/distribution': 'distribution.html' }
+  const pages = { '/': 'dashboard.html', '/products': 'products.html', '/categories': 'categories.html', '/inquiries': 'inquiries.html', '/distribution': 'distribution.html', '/erp-sync': 'erp-sync.html' }
   for (const [route, file] of Object.entries(pages)) {
     router.get(route, async (req, res) => {
       if (!(await readSessionUser(req))) return res.redirect(302, '/admin/login')

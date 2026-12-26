@@ -88,6 +88,18 @@ window.Admin = (() => {
       ordersLink.classList.toggle('active', isOrdersPage)
       if (isOrdersPage) ordersLink.setAttribute('aria-current', 'page')
       else ordersLink.removeAttribute('aria-current')
+
+      // ERP sync screen: right after Purchase Orders, on every page.
+      let syncLink = sideNav.querySelector('a[href="/admin/erp-sync"]')
+      if (!syncLink) {
+        syncLink = h('a', { class: 'nav-item', href: '/admin/erp-sync' },
+          h('span', { class: 'nav-symbol', 'aria-hidden': 'true' }, '⇅'), 'مزامنة ERP')
+      }
+      sideNav.insertBefore(syncLink, ordersLink.nextSibling)
+      const isSyncPage = location.pathname.replace(/\/$/, '') === '/admin/erp-sync'
+      syncLink.classList.toggle('active', isSyncPage)
+      if (isSyncPage) syncLink.setAttribute('aria-current', 'page')
+      else syncLink.removeAttribute('aria-current')
     }
 
     $('logoutBtn').addEventListener('click', async () => {
