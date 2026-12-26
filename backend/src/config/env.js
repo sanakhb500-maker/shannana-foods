@@ -24,6 +24,25 @@ const schema = z.object({
     .enum(['true', 'false', '1', '0', ''], { error: 'true أو false فقط' })
     .default('false')
     .transform((v) => v === 'true' || v === '1'),
+  // اتصال ERP (مطلوب فقط عند ERP_SYNC_ENABLED=true). الحساب بدور Integration في ERP، وكلمة المرور لا تُكتب في المستودع.
+  ERP_API_URL: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^https?:\/\/[^\s]+$/.test(v), 'رابط http(s) مثل https://erp.example.com')
+    .transform((v) => v.replace(/\/+$/, '')),
+  ERP_API_EMAIL: z.string().default(''),
+  ERP_API_PASSWORD: z.string().default(''),
+  ERP_SYNC_INTERVAL_MS: z.coerce.number().int().min(1000).max(3_600_000).default(15_000),
+  ERP_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+  ERP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(15_000),
+}).superRefine((v, ctx) => {
+  if (!v.ERP_SYNC_ENABLED) return
+  if (!v.ERP_API_URL) ctx.addIssue({ code: 'custom', path: ['ERP_API_URL'], message: 'مطلوب عند ERP_SYNC_ENABLED=true' })
+  if (!v.ERP_API_EMAIL) ctx.addIssue({ code: 'custom', path: ['ERP_API_EMAIL'], message: 'مطلوب عند ERP_SYNC_ENABLED=true' })
+  if (!v.ERP_API_PASSWORD) ctx.addIssue({ code: 'custom', path: ['ERP_API_PASSWORD'], message: 'مطلوب عند ERP_SYNC_ENABLED=true' })
+  if (v.NODE_ENV === 'production' && v.ERP_API_URL.startsWith('http://') && !/^http:\/\/(localhost|127\.0\.0\.1)([:/]|$)/.test(v.ERP_API_URL)) {
+    ctx.addIssue({ code: 'custom', path: ['ERP_API_URL'], message: 'في الإنتاج يجب أن يكون https (كلمة مرور الحساب تمر عبره)' })
+  }
 })
 
 const parsed = schema.safeParse(process.env)

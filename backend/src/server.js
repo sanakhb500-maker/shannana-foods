@@ -1,6 +1,7 @@
 import { env } from './config/env.js'
 import { prisma } from './config/prisma.js'
 import { createApp } from './app.js'
+import { createErpSyncWorker } from './services/erpSync/worker.js'
 
 const app = createApp()
 
@@ -19,6 +20,11 @@ const server = app.listen(env.PORT, () => {
   console.log(`🚀 http://localhost:${env.PORT}  (${env.NODE_ENV})`)
 })
 
+// إرسال الطلبات إلى ERP (Outbox): يعمل فقط عند ERP_SYNC_ENABLED=true. الطلبات تبقى pending إلى أن يُفعَّل.
+const erpSync = env.ERP_SYNC_ENABLED ? createErpSyncWorker({ env }) : null
+if (erpSync) erpSync.start()
+else console.log('ℹ️  ERP sync: off (ERP_SYNC_ENABLED=false)')
+
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `❌ المنفذ ${env.PORT} مستخدم، غيّر PORT في .env` : err)
   process.exit(1)
@@ -30,6 +36,7 @@ async function shutdown(signal) {
   if (shuttingDown) return
   shuttingDown = true
   console.log(`\n${signal}: إيقاف الخادم...`)
+  await erpSync?.stop() // ينهي الطلب الجاري إرساله؛ وإن انقطع، يُعاد إرساله بأمان بعد التشغيل
   server.close(async () => {
     await prisma.$disconnect()
     process.exit(0)
