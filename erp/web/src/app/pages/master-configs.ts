@@ -8,6 +8,8 @@ const phone: Field = { key: 'phone', label: 'f.phone', type: 'text', maxlength: 
 const email: Field = { key: 'email', label: 'f.email', type: 'email', maxlength: 200, noColumn: true };
 const address: Field = { key: 'address', label: 'f.address', type: 'textarea', maxlength: 300, noColumn: true };
 const taxNumber: Field = { key: 'taxNumber', label: 'f.taxNumber', type: 'text', maxlength: 50, noColumn: true };
+const zoneOpt: Field = { key: 'deliveryZoneId', label: 'f.deliveryZone', type: 'select', lookup: 'deliveryzones', nullable: true };
+const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const currencyOpt = (nullable = true): Field => ({
   key: 'currencyId', label: 'f.currency', type: 'select', lookup: 'currencies', nullable, noColumn: true,
 });
@@ -15,10 +17,13 @@ const currencyOpt = (nullable = true): Field => ({
 export const MASTER_CONFIGS: Record<string, CrudConfig> = {
   items: {
     title: 'nav.items', endpoint: 'items', writeRoles: WRITE_ROLES.items,
-    defaults: { costPrice: 0, salePrice: 0, distributorPrice: null, weightKg: 0, reorderLevel: 0 },
+    defaults: { costPrice: 0, salePrice: 0, distributorPrice: null, weightKg: 0, reorderLevel: 0, packUnitId: null, packSize: null },
     fields: [
       code, nameAr, nameEn,
       { key: 'unitId', label: 'f.unit', type: 'select', lookup: 'units', required: true },
+      // optional pack: e.g. a carton of 24 pieces; stock and prices stay in the base unit
+      { key: 'packUnitId', label: 'f.packUnit', type: 'select', lookup: 'units', nullable: true },
+      { key: 'packSize', label: 'f.packSize', type: 'number', step: '0.0001' },
       { key: 'categoryId', label: 'f.category', type: 'select', lookup: 'itemcategories', nullable: true },
       { key: 'barcode', label: 'f.barcode', type: 'text', maxlength: 50, noColumn: true },
       { key: 'costPrice', label: 'f.costPrice', type: 'number', step: '0.0001' },
@@ -55,7 +60,34 @@ export const MASTER_CONFIGS: Record<string, CrudConfig> = {
       },
       phone, email, taxNumber, currencyOpt(),
       { key: 'creditLimit', label: 'f.creditLimit', type: 'number', step: '0.0001', noColumn: true },
+      { ...zoneOpt, noColumn: true },
       address,
+    ],
+  },
+  /** Branches / delivery addresses of customers, each with its own phones and zone. */
+  'customer-branches': {
+    title: 'nav.customerBranches', endpoint: 'customeraddresses', writeRoles: WRITE_ROLES.customers,
+    defaults: {},
+    fields: [
+      { key: 'customerId', label: 'f.customer', type: 'select', lookup: 'customers', required: true, lockedOnEdit: true },
+      { key: 'name', label: 'f.branchName', type: 'text', required: true, maxlength: 100 },
+      { key: 'contactName', label: 'f.contactName', type: 'text', maxlength: 100 },
+      phone,
+      { key: 'phone2', label: 'f.phone2', type: 'text', maxlength: 30 },
+      { key: 'city', label: 'f.city', type: 'text', maxlength: 100 },
+      zoneOpt,
+      { key: 'address', label: 'f.address', type: 'textarea', maxlength: 300, required: true },
+      { key: 'notes', label: 'inv.notes', type: 'textarea', maxlength: 500 },
+    ],
+  },
+  /** Fixed distribution areas and the days each is served; the factory enters its own (none are seeded). */
+  'delivery-zones': {
+    title: 'nav.deliveryZones', endpoint: 'deliveryzones', writeRoles: WRITE_ROLES.fleet,
+    defaults: { deliveryDays: 'None' },
+    fields: [
+      code, nameAr, nameEn,
+      { key: 'deliveryDays', label: 'f.deliveryDays', type: 'flags', noFlags: 'None', options: DAYS.map((d) => ({ value: d, label: 'day.' + d })) },
+      { key: 'notes', label: 'inv.notes', type: 'textarea', maxlength: 500 },
     ],
   },
   drivers: {

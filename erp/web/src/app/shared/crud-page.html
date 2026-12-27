@@ -82,8 +82,18 @@
 
       <div class="form-grid">
         @for (f of cfg.fields; track f.key) {
-          <div class="field" [class.wide]="f.type === 'textarea'">
-            @if (f.type === 'checkbox') {
+          <div class="field" [class.wide]="f.type === 'textarea' || f.type === 'flags'">
+            @if (f.type === 'flags') {
+              <span class="label">{{ i18n.t(f.label) }}</span>
+              <div class="flags">
+                @for (o of f.options; track o.value) {
+                  <label class="check">
+                    <input type="checkbox" [name]="f.key + '-' + o.value" [ngModel]="hasFlag(f, o.value)" (ngModelChange)="toggleFlag(f, o.value, $event)" />
+                    {{ i18n.t(o.label) }}
+                  </label>
+                }
+              </div>
+            } @else if (f.type === 'checkbox') {
               <label class="check">
                 <input type="checkbox" [name]="f.key" [(ngModel)]="model[f.key]" [disabled]="!isNew && !!f.lockedOnEdit" />
                 {{ i18n.t(f.label) }}

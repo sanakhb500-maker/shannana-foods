@@ -9,13 +9,15 @@ namespace Erp.Application.Sales;
 public sealed record SoLineInput(int ItemId, decimal Quantity, decimal UnitPrice, decimal DiscountPercent = 0);
 
 /// <param name="ExchangeRate">Local units per 1 unit of the document currency. Empty = latest stored rate on/before the date (1 for the local currency).</param>
+/// <param name="ShipToAddressId">The customer's branch to deliver to; empty = the customer's main address.</param>
 public sealed record SalesOrderInput(DateOnly Date, DateOnly? RequiredDate, int CustomerId, int CurrencyId, decimal? ExchangeRate,
-    string? Notes, List<SoLineInput> Lines);
+    string? Notes, List<SoLineInput> Lines, int? ShipToAddressId = null);
 
 public sealed record DeliveryLineInput(int? SalesOrderLineId, int ItemId, decimal Quantity, decimal UnitPrice);
 
+/// <param name="ShipToAddressId">The customer's branch the goods go to. Empty = the linked sales order's branch, else the main address.</param>
 public sealed record DeliveryNoteInput(DateOnly Date, int CustomerId, int WarehouseId, int? SalesOrderId, int CurrencyId, decimal? ExchangeRate,
-    string? Notes, List<DeliveryLineInput> Lines);
+    string? Notes, List<DeliveryLineInput> Lines, int? ShipToAddressId = null);
 
 public sealed record SalesInvoiceLineInput(int? SalesOrderLineId, int ItemId, decimal Quantity, decimal UnitPrice, decimal DiscountPercent = 0);
 
@@ -63,7 +65,7 @@ public sealed record TripRow(int Id, string? Number, DateOnly Date, int DriverId
 /// <param name="Collected">Money the driver collected at this stop (draft or confirmed receipts, document currency).</param>
 public sealed record StopView(int Id, int Sequence, StopStatus Status, string? Notes, int DeliveryNoteId, string? DeliveryNumber,
     int CustomerId, int WarehouseId, int CurrencyId, decimal TotalAmount, DocumentStatus DeliveryStatus,
-    DateTime? ActionAt = null, decimal Collected = 0, IReadOnlyList<int>? ProofIds = null);
+    DateTime? ActionAt = null, decimal Collected = 0, IReadOnlyList<int>? ProofIds = null, int? ShipToAddressId = null);
 
 /// <param name="TotalWeightKg">Weight of the goods on the trip's live deliveries (quantity x item weight).</param>
 /// <param name="CapacityKg">The vehicle's capacity (0 = not set).</param>

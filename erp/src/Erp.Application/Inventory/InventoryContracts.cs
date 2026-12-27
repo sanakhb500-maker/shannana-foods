@@ -20,10 +20,14 @@ public sealed record BalanceFilter(int? WarehouseId, int? ItemId, string? Q, boo
 public sealed record MovementFilter(int? WarehouseId, int? ItemId, DateOnly? From, DateOnly? To, string? DocumentType, int Page = 1, int PageSize = 50, string? Q = null);
 
 // ---------- read models ----------
+/// <param name="Quantity">In the item's base unit (<paramref name="UnitId"/>).</param>
+/// <param name="Packs">Whole packs in the quantity (0 when the item has no pack), e.g. 10 cartons.</param>
+/// <param name="Loose">Base units left over after the whole packs, e.g. 5 pieces.</param>
 public sealed record BalanceRow(
     int ItemId, string ItemCode, string ItemNameAr, string ItemNameEn,
     int WarehouseId, string WarehouseCode, string WarehouseNameAr, string WarehouseNameEn,
-    decimal Quantity, decimal AverageCost, decimal Value);
+    decimal Quantity, decimal AverageCost, decimal Value,
+    int UnitId = 0, int? PackUnitId = null, decimal? PackSize = null, decimal Packs = 0, decimal Loose = 0);
 
 public sealed record BalancesResult(IReadOnlyList<BalanceRow> Items, int Total, int Page, int PageSize, decimal TotalValue);
 
@@ -37,7 +41,8 @@ public sealed record TransferRow(int Id, string? Number, DateOnly Date, int From
 
 public sealed record AdjustmentRow(int Id, string? Number, DateOnly Date, int WarehouseId, AdjustmentReason Reason, DocumentStatus Status, string? Notes, int LineCount, DateTime CreatedAt, string? CreatedBy);
 
-public sealed record LowStockRow(int ItemId, string ItemCode, string ItemNameAr, string ItemNameEn, decimal ReorderLevel, decimal TotalQuantity);
+public sealed record LowStockRow(int ItemId, string ItemCode, string ItemNameAr, string ItemNameEn, decimal ReorderLevel, decimal TotalQuantity,
+    int UnitId = 0, int? PackUnitId = null, decimal? PackSize = null);
 
 /// <summary>Stock management use cases. Posting (confirm/cancel) is atomic: movements, balances and status commit together or not at all.</summary>
 public interface IInventoryService

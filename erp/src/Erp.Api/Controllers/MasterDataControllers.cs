@@ -82,6 +82,16 @@ public class ItemsController(AppDbContext db, IValidator<Item> v, IAuthorization
         if (!await Db.Units.AnyAsync(x => x.Id == i.UnitId && x.IsActive, ct)) return "Unit not found or inactive.";
         if (i.CategoryId is not null && !await Db.ItemCategories.AnyAsync(x => x.Id == i.CategoryId && x.IsActive, ct))
             return "Category not found or inactive.";
+        if (i.PackUnitId is not null && !await Db.Units.AnyAsync(x => x.Id == i.PackUnitId && x.IsActive, ct))
+            return "Pack unit not found or inactive.";
+
+        // Stock and documents count base units, and their pack breakdown is computed from the item. Once stock has moved,
+        // changing the base unit or an existing pack would silently re-read every past quantity, so both are fixed.
+        // (Adding a pack to an item that had none only adds the breakdown, and stays allowed.)
+        var unitOrPackChanged = e is not null && (e.UnitId != i.UnitId ||
+            (e.PackSize is not null && (e.PackSize != i.PackSize || e.PackUnitId != i.PackUnitId)));
+        if (unitOrPackChanged && await Db.StockMovements.AnyAsync(m => m.ItemId == e!.Id, ct))
+            return "The base unit and the pack of an item cannot change once it has stock movements.";
         return null;
     }
 
@@ -134,6 +144,52 @@ public class CustomersController(AppDbContext db, IValidator<Customer> v, IAutho
     {
         c.Code = c.Code.ToUpperInvariant();
         if (c.CurrencyId is not null && !await Db.Currencies.AnyAsync(x => x.Id == c.CurrencyId && x.IsActive, ct)) return "Currency not found or inactive.";
+        if (c.DeliveryZoneId is not null && c.DeliveryZoneId != e?.DeliveryZoneId && !await Db.DeliveryZones.AnyAsync(x => x.Id == c.DeliveryZoneId && x.IsActive, ct))
+            return "Delivery zone not found or inactive.";
+        return null;
+    }
+}
+
+/// <summary>Distribution areas / lines. The factory's own zones and days are entered here; none are seeded.</summary>
+public class DeliveryZonesController(AppDbContext db, IValidator<DeliveryZone> v, IAuthorizationService a)
+    : CrudController<DeliveryZone>(db, v, a)
+{
+    protected override string WritePolicy => Policies.ManageFleet;
+    protected override IQueryable<DeliveryZone> Order(IQueryable<DeliveryZone> q) => q.OrderBy(x => x.Code);
+    protected override IQueryable<DeliveryZone> Search(IQueryable<DeliveryZone> q, string t) =>
+        q.Where(x => x.Code.Contains(t) || x.NameAr.Contains(t) || x.NameEn.Contains(t));
+    protected override Task<string?> BeforeSaveAsync(DeliveryZone z, DeliveryZone? e, CancellationToken ct)
+    {
+        z.Code = z.Code.ToUpperInvariant();
+        z.Notes = string.IsNullOrWhiteSpace(z.Notes) ? null : z.Notes.Trim();
+        return Task.FromResult<string?>(null);
+    }
+}
+
+/// <summary>Customer branches / delivery addresses (api/v1/customeraddresses). List with ?customerId= to get one customer's branches.</summary>
+public class CustomerAddressesController(AppDbContext db, IValidator<CustomerAddress> v, IAuthorizationService a)
+    : CrudController<CustomerAddress>(db, v, a)
+{
+    protected override string WritePolicy => Policies.ManageCustomers;
+    protected override IQueryable<CustomerAddress> Order(IQueryable<CustomerAddress> q) => q.OrderBy(x => x.CustomerId).ThenBy(x => x.Name);
+    protected override IQueryable<CustomerAddress> Search(IQueryable<CustomerAddress> q, string t) =>
+        q.Where(x => x.Name.Contains(t) || x.Address.Contains(t) || (x.City != null && x.City.Contains(t)) || (x.ContactName != null && x.ContactName.Contains(t))
+                     || (x.Phone != null && x.Phone.Contains(t)) || (x.Phone2 != null && x.Phone2.Contains(t)));
+    protected override IQueryable<CustomerAddress> Filter(IQueryable<CustomerAddress> q, IQueryCollection query) =>
+        int.TryParse(query["customerId"], out var id) ? q.Where(x => x.CustomerId == id) : q;
+
+    protected override async Task<string?> BeforeSaveAsync(CustomerAddress c, CustomerAddress? e, CancellationToken ct)
+    {
+        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        c.Name = c.Name.Trim();
+        c.Address = c.Address.Trim();
+        c.ContactName = Clean(c.ContactName); c.Phone = Clean(c.Phone); c.Phone2 = Clean(c.Phone2); c.City = Clean(c.City); c.Notes = Clean(c.Notes);
+
+        // documents point at the branch, so it stays with its customer
+        if (e is not null && e.CustomerId != c.CustomerId) return "A branch cannot be moved to another customer.";
+        if (e is null && !await Db.Customers.AnyAsync(x => x.Id == c.CustomerId && x.IsActive, ct)) return "Customer not found or inactive.";
+        if (c.DeliveryZoneId is not null && c.DeliveryZoneId != e?.DeliveryZoneId && !await Db.DeliveryZones.AnyAsync(x => x.Id == c.DeliveryZoneId && x.IsActive, ct))
+            return "Delivery zone not found or inactive.";
         return null;
     }
 }

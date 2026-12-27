@@ -77,6 +77,8 @@ public class DriverService(AppDbContext db, ICurrentUser user, ISalesService sal
                            select new { l.DeliveryNoteId, l.ItemId, i.Code, i.NameAr, i.NameEn, l.Quantity, l.UnitPrice }).ToListAsync(ct);
         var customerIds = detail.Stops.Select(s => s.CustomerId).Distinct().ToList();
         var customers = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var branchIds = detail.Stops.Where(s => s.ShipToAddressId is not null).Select(s => s.ShipToAddressId!.Value).Distinct().ToList();
+        var branches = await db.CustomerAddresses.AsNoTracking().Where(a => branchIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
         var currencies = await db.Currencies.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Code, ct);
 
         var stops = detail.Stops.Select(s =>
@@ -84,12 +86,22 @@ public class DriverService(AppDbContext db, ICurrentUser user, ISalesService sal
             var c = customers[s.CustomerId];
             var stopLines = lines.Where(l => l.DeliveryNoteId == s.DeliveryNoteId)
                 .Select(l => new DriverStopLine(l.ItemId, l.Code, l.NameAr, l.NameEn, l.Quantity, l.UnitPrice, Math.Round(l.Quantity * l.UnitPrice, 4))).ToList();
-            return new DriverStop(s.Id, s.Sequence, s.Status, s.Notes, s.ActionAt, s.DeliveryNoteId, s.DeliveryNumber, c.Id, c.NameAr, c.NameEn, c.Phone, c.Address,
+            // A delivery to a branch: the driver gets the branch's address and phone in the same fields the app already shows,
+            // and the branch name after the customer's name, so the installed app works unchanged.
+            var branch = s.ShipToAddressId is { } bid ? branches.GetValueOrDefault(bid) : null;
+            var (nameAr, nameEn, phone, address) = branch is null
+                ? (c.NameAr, c.NameEn, c.Phone, c.Address)
+                : ($"{c.NameAr} — {branch.Name}", $"{c.NameEn} — {branch.Name}", branch.Phone ?? branch.Phone2 ?? c.Phone, BranchAddress(branch));
+            return new DriverStop(s.Id, s.Sequence, s.Status, s.Notes, s.ActionAt, s.DeliveryNoteId, s.DeliveryNumber, c.Id, nameAr, nameEn, phone, address,
                 s.CurrencyId, currencies.GetValueOrDefault(s.CurrencyId, ""), s.TotalAmount, s.Collected, s.ProofIds ?? [], stopLines);
         }).ToList();
 
         return new DriverTrip(trip.Id, trip.Number, trip.Date, trip.Status, plate, trip.Notes, detail.CapacityKg, detail.TotalWeightKg, detail.OverCapacity, stops);
     }
+
+    /// <summary>The branch address on one line, with its city and contact person when known.</summary>
+    private static string BranchAddress(CustomerAddress a) =>
+        string.Join(" — ", new[] { a.City, a.Address, a.ContactName }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
     public async Task<DriverTrip> StartTripAsync(int tripId, CancellationToken ct)
     {

@@ -265,6 +265,10 @@ textarea.input { resize: vertical; }
 .neg { color: var(--danger); }
 .pos { color: var(--ok); }
 .muted-text { color: var(--muted); font-size: .85rem; }
+// a stock quantity also shown as whole packs and the rest ("10 كرتونة + 5 قطعة")
+.table td.num .pack { display: block; white-space: nowrap; }
+// a set of ticked choices in a form, e.g. a zone's delivery days
+.flags { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding-top: .25rem; }
 .hint-text { color: var(--muted); font-size: .85rem; margin: .2rem 0 .8rem; }
 tr.clickable { cursor: pointer; }
 .stat-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }

@@ -1,4 +1,4 @@
-export type FieldType = 'text' | 'email' | 'number' | 'textarea' | 'select' | 'checkbox' | 'date';
+export type FieldType = 'text' | 'email' | 'number' | 'textarea' | 'select' | 'checkbox' | 'date' | 'flags';
 
 export interface Field {
   key: string;
@@ -8,7 +8,7 @@ export interface Field {
   required?: boolean;
   step?: string;
   maxlength?: number;
-  /** Static options for a select (label is an i18n key). */
+  /** Static options for a select, or the named flags of a 'flags' field (label is an i18n key). */
   options?: { value: string | number; label: string }[];
   /** API endpoint that supplies options for a select (value = id, label = localized name). */
   lookup?: string;
@@ -16,6 +16,8 @@ export interface Field {
   nullable?: boolean;
   /** Hide this column in the list table. */
   noColumn?: boolean;
+  /** For a 'flags' field: the value sent when no flag is ticked (the API's zero name, e.g. "None"). */
+  noFlags?: string;
   /** Cannot be changed after creation. */
   lockedOnEdit?: boolean;
 }

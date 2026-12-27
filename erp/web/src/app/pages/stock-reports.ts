@@ -47,7 +47,12 @@ import { BalanceRow, BalancesResult, LowStockRow, MovementRow, Paged } from '../
             <tr>
               <td>{{ r.itemCode }} — {{ name(r.itemNameAr, r.itemNameEn) }}</td>
               <td>{{ r.warehouseCode }} — {{ name(r.warehouseNameAr, r.warehouseNameEn) }}</td>
-              <td class="num" [class.neg]="r.quantity < 0">{{ r.quantity | number: '1.0-4' }}</td>
+              <td class="num" [class.neg]="r.quantity < 0">
+                {{ r.quantity | number: '1.0-4' }}
+                @if (lookups.packText(r.quantity, r.packSize, r.packUnitId, r.unitId); as pack) {
+                  <small class="muted-text pack" dir="auto">{{ pack }}</small>
+                }
+              </td>
               <td class="num">{{ r.averageCost | number: '1.2-4' }}</td>
               <td class="num">{{ r.value | number: '1.2-2' }}</td>
             </tr>
@@ -278,7 +283,12 @@ export class StockMovementsPage implements OnInit {
           @for (r of rows(); track r.itemId) {
             <tr>
               <td>{{ r.itemCode }} — {{ i18n.lang() === 'ar' ? r.itemNameAr || r.itemNameEn : r.itemNameEn || r.itemNameAr }}</td>
-              <td class="num neg">{{ r.totalQuantity | number: '1.0-4' }}</td>
+              <td class="num neg">
+                {{ r.totalQuantity | number: '1.0-4' }}
+                @if (lookups.packText(r.totalQuantity, r.packSize, r.packUnitId, r.unitId); as pack) {
+                  <small class="muted-text pack" dir="auto">{{ pack }}</small>
+                }
+              </td>
               <td class="num">{{ r.reorderLevel | number: '1.0-4' }}</td>
               <td class="num">{{ r.reorderLevel - r.totalQuantity | number: '1.0-4' }}</td>
             </tr>
@@ -293,11 +303,13 @@ export class StockMovementsPage implements OnInit {
 export class LowStockPage implements OnInit {
   private readonly api = inject(Api);
   readonly i18n = inject(I18n);
+  readonly lookups = inject(Lookups);
   readonly rows = signal<LowStockRow[]>([]);
   readonly loading = signal(true);
   readonly message = signal('');
 
   ngOnInit(): void {
+    this.lookups.ensureLoaded();
     this.api.get<LowStockRow[]>('stock/low-stock').subscribe({
       next: (r) => {
         this.rows.set(r);

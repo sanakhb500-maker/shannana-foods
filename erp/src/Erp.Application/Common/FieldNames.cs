@@ -38,6 +38,11 @@ public static class FieldNames
         ["ProductNameEn"] = ("اسم المنتج (إنجليزي)", "Product name (English)"), ["CartonQuantity"] = ("عدد الكراتين", "Cartons"),
         ["UnitQuantity"] = ("عدد القطع", "Single units"), ["UnitsPerCarton"] = ("القطع في الكرتونة", "Units per carton"),
         ["TotalUnits"] = ("إجمالي القطع", "Total units"),
+        // packaging, branches and delivery zones
+        ["PackUnitId"] = ("وحدة التعبئة", "Pack unit"), ["PackSize"] = ("عدد الوحدات في العبوة", "Units per pack"),
+        ["DeliveryZoneId"] = ("منطقة التوزيع", "Delivery zone"), ["DeliveryDays"] = ("أيام التوزيع", "Delivery days"),
+        ["ContactName"] = ("اسم المسؤول", "Contact name"), ["Phone2"] = ("هاتف آخر", "Second phone"),
+        ["ShipToAddressId"] = ("فرع التسليم", "Ship-to branch"),
     };
 
     /// <summary>Display name for a property, in the current UI culture (ar / en); falls back to the raw name.</summary>

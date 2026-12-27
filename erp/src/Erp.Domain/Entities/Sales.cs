@@ -15,6 +15,8 @@ public class SalesOrder : AuditableEntity
     public DateOnly Date { get; set; }
     public DateOnly? RequiredDate { get; set; }
     public int CustomerId { get; set; }
+    /// <summary>The customer's branch to deliver to; empty = the customer's main address.</summary>
+    public int? ShipToAddressId { get; set; }
     public int CurrencyId { get; set; }
     public decimal ExchangeRate { get; set; } = 1m;
     public DocumentStatus Status { get; set; } = DocumentStatus.Draft;
@@ -47,6 +49,8 @@ public class DeliveryNote : AuditableEntity
     public string? Number { get; set; }
     public DateOnly Date { get; set; }
     public int CustomerId { get; set; }
+    /// <summary>The customer's branch the goods go to (taken from the sales order when not given); empty = main address.</summary>
+    public int? ShipToAddressId { get; set; }
     public int WarehouseId { get; set; }
     public int? SalesOrderId { get; set; }
     public int CurrencyId { get; set; }

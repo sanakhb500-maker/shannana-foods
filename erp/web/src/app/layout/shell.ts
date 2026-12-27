@@ -84,6 +84,8 @@ export class Shell {
     { path: '/warehouses', label: 'nav.warehouses' },
     { path: '/suppliers', label: 'nav.suppliers' },
     { path: '/customers', label: 'nav.customers' },
+    { path: '/customer-branches', label: 'nav.customerBranches' },
+    { path: '/delivery-zones', label: 'nav.deliveryZones' },
     { path: '/drivers', label: 'nav.drivers' },
     { path: '/vehicles', label: 'nav.vehicles' },
     { path: '/currencies', label: 'nav.currencies' },

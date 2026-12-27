@@ -113,9 +113,28 @@ export class CrudPage implements OnInit {
     const v = row[f.key];
     if (v === null || v === undefined || v === '') return '';
     if (f.type === 'checkbox') return v ? '✓' : '';
+    if (f.type === 'flags') return this.flagsOf(v).map((x) => this.optionLabel(f, x)).join('، ');
     if (f.lookup) return this.lookupLabel(f, v);
     if (f.options) return this.optionLabel(f, v);
     return String(v);
+  }
+
+  // ---- 'flags' fields: the API sends and takes a [Flags] enum as "Saturday, Tuesday" ----
+  private flagsOf(v: unknown): string[] {
+    return typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter((x) => !!x && x !== 'None') : [];
+  }
+
+  hasFlag(f: Field, flag: string | number): boolean {
+    return this.flagsOf(this.model[f.key]).includes(String(flag));
+  }
+
+  toggleFlag(f: Field, flag: string | number, on: boolean): void {
+    const order = (f.options ?? []).map((o) => String(o.value));
+    const set = new Set(this.flagsOf(this.model[f.key]));
+    if (on) set.add(String(flag));
+    else set.delete(String(flag));
+    const list = order.filter((x) => set.has(x));
+    this.model[f.key] = list.length ? list.join(', ') : (f.noFlags ?? null);
   }
 
   fieldError(key: string): string {
@@ -179,6 +198,7 @@ export class CrudPage implements OnInit {
     for (const f of this.cfg.fields) {
       let v = body[f.key];
       if (v === '' || v === undefined) v = f.type === 'checkbox' ? false : null;
+      if (f.type === 'flags' && v === null) v = f.noFlags ?? null;
       if (f.type === 'select' && f.nullable && (v === 0 || v === '0')) v = null;
       body[f.key] = v;
       // optional strings: null is fine for the API, required ones are validated server-side

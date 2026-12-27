@@ -33,6 +33,13 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
             throw new BusinessRuleException("The customer does not exist or is inactive.");
     }
 
+    /// <summary>A ship-to branch must be an active branch of the document's own customer.</summary>
+    private async Task EnsureShipToAsync(int customerId, int? addressId, CancellationToken ct)
+    {
+        if (addressId is { } id && !await db.CustomerAddresses.AnyAsync(a => a.Id == id && a.CustomerId == customerId && a.IsActive, ct))
+            throw new BusinessRuleException("The delivery address does not belong to this customer or is inactive.");
+    }
+
     /// <summary>Order link of a delivery/invoice draft: confirmed order, same customer and currency, each line a distinct order line for the same item.</summary>
     private async Task<SalesOrder?> ValidateOrderLinkAsync(int? orderId, int customerId, int currencyId,
         IReadOnlyCollection<(int? OrderLineId, int ItemId)> lines, CancellationToken ct)
@@ -115,12 +122,13 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
     public async Task<SalesOrder> CreateOrderAsync(SalesOrderInput i, CancellationToken ct)
     {
         await EnsureCustomerAsync(i.CustomerId, ct);
+        await EnsureShipToAsync(i.CustomerId, i.ShipToAddressId, ct);
         await db.EnsureItemsAsync(i.Lines.Select(l => l.ItemId), ct);
         var rate = await db.ResolveRateAsync(i.CurrencyId, i.Date, i.ExchangeRate, null, ct);
 
         var so = new SalesOrder
         {
-            Date = i.Date, RequiredDate = i.RequiredDate, CustomerId = i.CustomerId, CurrencyId = i.CurrencyId, ExchangeRate = rate,
+            Date = i.Date, RequiredDate = i.RequiredDate, CustomerId = i.CustomerId, ShipToAddressId = i.ShipToAddressId, CurrencyId = i.CurrencyId, ExchangeRate = rate,
             Notes = Clean(i.Notes), Status = DocumentStatus.Draft, Lines = OrderLines(i.Lines),
             TotalAmount = i.Lines.Sum(l => LineNet(l.Quantity, l.UnitPrice, l.DiscountPercent)),
         };
@@ -134,10 +142,11 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         var so = await LoadOrderAsync(id, ct);
         EnsureDraft(so.Status);
         await EnsureCustomerAsync(i.CustomerId, ct);
+        await EnsureShipToAsync(i.CustomerId, i.ShipToAddressId, ct);
         await db.EnsureItemsAsync(i.Lines.Select(l => l.ItemId), ct);
         var rate = await db.ResolveRateAsync(i.CurrencyId, i.Date, i.ExchangeRate, so.CurrencyId == i.CurrencyId ? so.ExchangeRate : null, ct);
 
-        so.Date = i.Date; so.RequiredDate = i.RequiredDate; so.CustomerId = i.CustomerId; so.CurrencyId = i.CurrencyId;
+        so.Date = i.Date; so.RequiredDate = i.RequiredDate; so.CustomerId = i.CustomerId; so.ShipToAddressId = i.ShipToAddressId; so.CurrencyId = i.CurrencyId;
         so.ExchangeRate = rate; so.Notes = Clean(i.Notes);
         db.SalesOrderLines.RemoveRange(so.Lines);
         so.Lines = OrderLines(i.Lines);
@@ -152,6 +161,7 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         EnsureDraft(so.Status);
         so.Number = await numbers.NextAsync(SequenceKeys.SalesOrder, ct);
         await EnsureCustomerAsync(so.CustomerId, ct);
+        await EnsureShipToAsync(so.CustomerId, so.ShipToAddressId, ct);
         await db.EnsureItemsAsync(so.Lines.Select(l => l.ItemId), ct);
         so.Status = DocumentStatus.Confirmed;
         so.ConfirmedAt = DateTime.UtcNow;
@@ -229,10 +239,13 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         await ValidateDeliveryAsync(i, ct);
         var order = i.SalesOrderId is { } oid ? await db.SalesOrders.AsNoTracking().FirstAsync(o => o.Id == oid, ct) : null;
         var rate = await db.ResolveRateAsync(i.CurrencyId, i.Date, i.ExchangeRate, order?.ExchangeRate, ct);
+        // goods go to the branch the order names unless the delivery names another one
+        var shipTo = i.ShipToAddressId ?? order?.ShipToAddressId;
+        await EnsureShipToAsync(i.CustomerId, shipTo, ct);
 
         var d = new DeliveryNote
         {
-            Date = i.Date, CustomerId = i.CustomerId, WarehouseId = i.WarehouseId, SalesOrderId = i.SalesOrderId, CurrencyId = i.CurrencyId,
+            Date = i.Date, CustomerId = i.CustomerId, ShipToAddressId = shipTo, WarehouseId = i.WarehouseId, SalesOrderId = i.SalesOrderId, CurrencyId = i.CurrencyId,
             ExchangeRate = rate, Notes = Clean(i.Notes), Status = DocumentStatus.Draft, Lines = DeliveryLines(i.Lines),
             TotalAmount = i.Lines.Sum(l => R4(l.Quantity * l.UnitPrice)),
         };
@@ -249,8 +262,10 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         var order = i.SalesOrderId is { } oid ? await db.SalesOrders.AsNoTracking().FirstAsync(o => o.Id == oid, ct) : null;
         var rate = await db.ResolveRateAsync(i.CurrencyId, i.Date, i.ExchangeRate,
             order?.ExchangeRate ?? (d.CurrencyId == i.CurrencyId ? d.ExchangeRate : null), ct);
+        var shipTo = i.ShipToAddressId ?? order?.ShipToAddressId;
+        await EnsureShipToAsync(i.CustomerId, shipTo, ct);
 
-        d.Date = i.Date; d.CustomerId = i.CustomerId; d.WarehouseId = i.WarehouseId; d.SalesOrderId = i.SalesOrderId;
+        d.Date = i.Date; d.CustomerId = i.CustomerId; d.ShipToAddressId = shipTo; d.WarehouseId = i.WarehouseId; d.SalesOrderId = i.SalesOrderId;
         d.CurrencyId = i.CurrencyId; d.ExchangeRate = rate; d.Notes = Clean(i.Notes);
         db.DeliveryNoteLines.RemoveRange(d.Lines);
         d.Lines = DeliveryLines(i.Lines);
@@ -265,6 +280,7 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         EnsureDraft(d.Status);
         d.Number = await numbers.NextAsync(SequenceKeys.Delivery, ct);
         await EnsureCustomerAsync(d.CustomerId, ct);
+        await EnsureShipToAsync(d.CustomerId, d.ShipToAddressId, ct);
         await db.EnsureWarehouseAsync(d.WarehouseId, ct);
         await db.EnsureItemsAsync(d.Lines.Select(l => l.ItemId), ct);
 
@@ -831,7 +847,7 @@ public class SalesService(AppDbContext db, ICurrentUser user, StockPoster poster
         {
             var d = deliveries[s.DeliveryNoteId];
             return new StopView(s.Id, s.Sequence, s.Status, s.Notes, s.DeliveryNoteId, d.Number, d.CustomerId, d.WarehouseId, d.CurrencyId, d.TotalAmount, d.Status,
-                s.ActionAt, collected.GetValueOrDefault(s.Id), proofs.GetValueOrDefault(s.Id) ?? []);
+                s.ActionAt, collected.GetValueOrDefault(s.Id), proofs.GetValueOrDefault(s.Id) ?? [], d.ShipToAddressId);
         }).ToList();
         // Load check: weight of the goods on live (not cancelled) deliveries against the vehicle's capacity. Only a warning.
         var load = await (from l in db.DeliveryNoteLines

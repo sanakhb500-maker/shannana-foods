@@ -1,3 +1,4 @@
+using Erp.Domain.Common;
 using Erp.Application.Common;
 using Erp.Application.Inventory;
 using Erp.Domain.Entities;
@@ -252,10 +253,19 @@ public class InventoryService(AppDbContext db, ICurrentUser user, StockPoster po
         var (page, size) = Paging(f.Page, f.PageSize, 500);
         var total = await q.CountAsync(ct);
         var totalValue = await q.SumAsync(x => (decimal?)(x.b.Quantity * x.b.AverageCost), ct) ?? 0m;
-        var rows = await q.OrderBy(x => x.i.Code).ThenBy(x => x.w.Code).Skip((page - 1) * size).Take(size)
-            .Select(x => new BalanceRow(x.i.Id, x.i.Code, x.i.NameAr, x.i.NameEn, x.w.Id, x.w.Code, x.w.NameAr, x.w.NameEn,
-                x.b.Quantity, x.b.AverageCost, x.b.Quantity * x.b.AverageCost))
+        var raw = await q.OrderBy(x => x.i.Code).ThenBy(x => x.w.Code).Skip((page - 1) * size).Take(size)
+            .Select(x => new
+            {
+                x.i.Id, x.i.Code, x.i.NameAr, x.i.NameEn, WId = x.w.Id, WCode = x.w.Code, WNameAr = x.w.NameAr, WNameEn = x.w.NameEn,
+                x.b.Quantity, x.b.AverageCost, x.i.UnitId, x.i.PackUnitId, x.i.PackSize,
+            })
             .ToListAsync(ct);
+        var rows = raw.Select(x =>
+        {
+            var (packs, loose) = PackQuantity.Split(x.Quantity, x.PackSize);
+            return new BalanceRow(x.Id, x.Code, x.NameAr, x.NameEn, x.WId, x.WCode, x.WNameAr, x.WNameEn,
+                x.Quantity, x.AverageCost, x.Quantity * x.AverageCost, x.UnitId, x.PackUnitId, x.PackSize, packs, loose);
+        }).ToList();
         return new BalancesResult(rows, total, page, size, totalValue);
     }
 
@@ -293,7 +303,7 @@ public class InventoryService(AppDbContext db, ICurrentUser user, StockPoster po
             .Select(i => new { i, Qty = db.StockBalances.Where(b => b.ItemId == i.Id).Sum(b => (decimal?)b.Quantity) ?? 0m })
             .Where(x => x.Qty <= x.i.ReorderLevel)
             .OrderBy(x => x.i.Code)
-            .Select(x => new LowStockRow(x.i.Id, x.i.Code, x.i.NameAr, x.i.NameEn, x.i.ReorderLevel, x.Qty))
+            .Select(x => new LowStockRow(x.i.Id, x.i.Code, x.i.NameAr, x.i.NameEn, x.i.ReorderLevel, x.Qty, x.i.UnitId, x.i.PackUnitId, x.i.PackSize))
             .ToListAsync(ct);
 
     // ---------- helpers ----------

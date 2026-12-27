@@ -56,6 +56,11 @@ public class ItemValidator : AbstractValidator<Item>
         RuleFor(x => x.WeightKg).GreaterThanOrEqualTo(0);
         RuleFor(x => x.ReorderLevel).GreaterThanOrEqualTo(0);
         RuleFor(x => x.Barcode).MaximumLength(50);
+        // pack: a unit and a size together, the size counts base units (e.g. 24 pieces per carton)
+        RuleFor(x => x.PackSize).NotNull().WithMessage("Enter the number of base units in one pack.").When(x => x.PackUnitId is not null);
+        RuleFor(x => x.PackUnitId).NotNull().WithMessage("Choose the pack unit.").When(x => x.PackSize is not null);
+        RuleFor(x => x.PackSize).GreaterThan(0).When(x => x.PackSize is not null);
+        RuleFor(x => x.PackUnitId).NotEqual(x => (int?)x.UnitId).WithMessage("The pack unit must differ from the base unit.").When(x => x.PackUnitId is not null);
     }
 }
 
@@ -87,6 +92,33 @@ public class CustomerValidator : AbstractValidator<Customer>
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Phone).MaximumLength(30);
         RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0);
+    }
+}
+
+public class DeliveryZoneValidator : AbstractValidator<DeliveryZone>
+{
+    public DeliveryZoneValidator()
+    {
+        RuleFor(x => x.Code).Code();
+        RuleFor(x => x.NameAr).Name();
+        RuleFor(x => x.NameEn).Name();
+        RuleFor(x => x.DeliveryDays).Must(d => d >= 0 && (int)d <= 127).WithMessage("Unknown delivery day.");
+        RuleFor(x => x.Notes).MaximumLength(500);
+    }
+}
+
+public class CustomerAddressValidator : AbstractValidator<CustomerAddress>
+{
+    public CustomerAddressValidator()
+    {
+        RuleFor(x => x.CustomerId).GreaterThan(0);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Address).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.ContactName).MaximumLength(100);
+        RuleFor(x => x.Phone).MaximumLength(30);
+        RuleFor(x => x.Phone2).MaximumLength(30);
+        RuleFor(x => x.City).MaximumLength(100);
+        RuleFor(x => x.Notes).MaximumLength(500);
     }
 }
 

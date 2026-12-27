@@ -60,13 +60,20 @@ export const WRITE_ROLES = {
 export type DocStatus = 'Draft' | 'Confirmed' | 'Cancelled';
 export type AdjustmentReason = 'Count' | 'Opening' | 'Damage' | 'Other';
 
-export interface LookupItem { id: number; code: string; nameAr: string; nameEn: string; isActive: boolean; reorderLevel?: number; salePrice?: number; distributorPrice?: number | null; weightKg?: number }
+export interface LookupItem {
+  id: number; code: string; nameAr: string; nameEn: string; isActive: boolean; reorderLevel?: number; salePrice?: number; distributorPrice?: number | null; weightKg?: number;
+  /** Base unit; quantities are always in it. A pack (e.g. a carton of 24) is optional. */
+  unitId?: number; packUnitId?: number | null; packSize?: number | null;
+}
+export interface LookupUnit { id: number; code: string; nameAr: string; nameEn: string; isActive: boolean }
 export interface LookupWarehouse { id: number; code: string; nameAr: string; nameEn: string; isActive: boolean }
 
 export interface BalanceRow {
   itemId: number; itemCode: string; itemNameAr: string; itemNameEn: string;
   warehouseId: number; warehouseCode: string; warehouseNameAr: string; warehouseNameEn: string;
   quantity: number; averageCost: number; value: number;
+  /** Quantity is in the base unit; packs + loose is the same quantity as whole packs and the rest. */
+  unitId: number; packUnitId: number | null; packSize: number | null; packs: number; loose: number;
 }
 export interface BalancesResult { items: BalanceRow[]; total: number; page: number; pageSize: number; totalValue: number }
 
@@ -77,7 +84,10 @@ export interface MovementRow {
   documentType: string; documentId: number; documentNumber: string | null; createdAt: string; createdBy: string | null;
 }
 
-export interface LowStockRow { itemId: number; itemCode: string; itemNameAr: string; itemNameEn: string; reorderLevel: number; totalQuantity: number }
+export interface LowStockRow {
+  itemId: number; itemCode: string; itemNameAr: string; itemNameEn: string; reorderLevel: number; totalQuantity: number;
+  unitId: number; packUnitId: number | null; packSize: number | null;
+}
 
 export interface TransferRow { id: number; number: string | null; date: string; fromWarehouseId: number; toWarehouseId: number; status: DocStatus; notes: string | null; lineCount: number }
 export interface TransferLine { itemId: number; quantity: number | null }

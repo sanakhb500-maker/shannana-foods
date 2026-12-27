@@ -90,7 +90,7 @@
                 } @else {
                 <select class="input" [id]="'d-' + f.key" [name]="f.key" [(ngModel)]="d[f.key]" (ngModelChange)="changed(f.key)" [disabled]="fieldDisabled(f, d)">
                   @if (f.nullable) {
-                    <option [ngValue]="null">{{ i18n.t('common.none') }}</option>
+                    <option [ngValue]="null">{{ i18n.t(f.noneLabel ?? 'common.none') }}</option>
                   } @else {
                     <option [ngValue]="null" disabled>{{ i18n.t('common.select') }}</option>
                   }

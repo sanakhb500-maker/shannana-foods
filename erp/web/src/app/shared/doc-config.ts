@@ -6,7 +6,7 @@ export type DocKind =
   | 'expenseInvoice' | 'expenseVoucher';
 
 /** Named option sources the page resolves from cached lookups. */
-export type OptionSource = 'suppliers' | 'customers' | 'warehouses' | 'currencies' | 'orders' | 'methods';
+export type OptionSource = 'suppliers' | 'customers' | 'warehouses' | 'currencies' | 'orders' | 'methods' | 'shipTo';
 
 export interface DocField {
   key: string;
@@ -17,6 +17,8 @@ export interface DocField {
   maxlength?: number;
   nullable?: boolean;
   options?: OptionSource;
+  /** i18n key of the empty choice of a nullable select (default: "none"). */
+  noneLabel?: string;
   /** Extra reasons to disable the field besides the document not being a draft. */
   disabledWhen?: 'localCurrency' | 'orderLinked';
 }
@@ -98,6 +100,8 @@ const date: DocField = { key: 'date', label: 'f.date', type: 'date', required: t
 const notes: DocField = { key: 'notes', label: 'inv.notes', type: 'text', maxlength: 500 };
 const purchaseOrder: DocField = { key: 'purchaseOrderId', label: 'pur.order', type: 'select', options: 'orders', nullable: true };
 const salesOrder: DocField = { key: 'salesOrderId', label: 'sal.order', type: 'select', options: 'orders', nullable: true };
+/** The customer's branch to deliver to; empty = the customer's main address. */
+const shipTo: DocField = { key: 'shipToAddressId', label: 'f.shipTo', type: 'select', options: 'shipTo', nullable: true, noneLabel: 'f.mainAddress' };
 
 const purchaseLink: OrderLinkConfig = {
   endpoint: 'purchaseorders', idKey: 'purchaseOrderId', lineKey: 'purchaseOrderLineId', remaining: () => 0,
@@ -220,7 +224,7 @@ export const DOC_CONFIGS: Record<DocKind, DocConfig> = {
   salesOrder: {
     kind: 'salesOrder', title: 'nav.salesOrders', newLabel: 'sal.newOrder', endpoint: 'salesorders', writeRoles: WRITE_ROLES.sales,
     partyKey: 'customerId', pendingLabel: 'sal.awaitingDelivery', filters: ['party', 'pending'], priceFromItem: true, lineDiscount: true,
-    fields: [date, { key: 'requiredDate', label: 'sal.requiredDate', type: 'date' }, customer, currency, rate, notes],
+    fields: [date, { key: 'requiredDate', label: 'sal.requiredDate', type: 'date' }, customer, shipTo, currency, rate, notes],
     lineCols: [
       ...itemQtyPrice, discountCol,
       { key: 'deliveredQuantity', label: 'sal.delivered', kind: 'readonly', afterDraft: true },
@@ -231,7 +235,7 @@ export const DOC_CONFIGS: Record<DocKind, DocConfig> = {
       { label: 'pur.createInvoice', route: '/sales-invoices', roles: WRITE_ROLES.sales },
     ],
     blankExtras: () => ({ requiredDate: null }),
-    bodyExtras: (d) => ({ requiredDate: d['requiredDate'] || null }),
+    bodyExtras: (d) => ({ requiredDate: d['requiredDate'] || null, shipToAddressId: d['shipToAddressId'] ?? null }),
     listCols: [
       { key: 'number', label: 'inv.number', kind: 'text' }, { key: 'date', label: 'f.date', kind: 'date' },
       { key: 'customerId', label: 'f.customer', kind: 'customer' }, { key: 'totalAmount', label: 'pur.total', kind: 'amount' },
@@ -243,10 +247,10 @@ export const DOC_CONFIGS: Record<DocKind, DocConfig> = {
     kind: 'delivery', title: 'nav.deliveries', newLabel: 'sal.newDelivery', endpoint: 'deliverynotes', writeRoles: WRITE_ROLES.deliveries,
     partyKey: 'customerId', filters: ['party'], priceFromItem: true,
     order: { ...salesLink, remaining: (l) => l['quantity'] - l['deliveredQuantity'] },
-    fields: [date, salesOrder, customer, { key: 'warehouseId', label: 'f.warehouse', type: 'select', options: 'warehouses', required: true }, currency, rate, notes],
+    fields: [date, salesOrder, customer, shipTo, { key: 'warehouseId', label: 'f.warehouse', type: 'select', options: 'warehouses', required: true }, currency, rate, notes],
     lineCols: itemQtyPrice,
     blankExtras: () => ({ warehouseId: null, salesOrderId: null }),
-    bodyExtras: (d) => ({ warehouseId: d['warehouseId'] ?? 0, salesOrderId: d['salesOrderId'] ?? null }),
+    bodyExtras: (d) => ({ warehouseId: d['warehouseId'] ?? 0, salesOrderId: d['salesOrderId'] ?? null, shipToAddressId: d['shipToAddressId'] ?? null }),
     listCols: [
       { key: 'number', label: 'inv.number', kind: 'text' }, { key: 'date', label: 'f.date', kind: 'date' },
       { key: 'customerId', label: 'f.customer', kind: 'customer' }, { key: 'warehouseId', label: 'f.warehouse', kind: 'warehouse' },

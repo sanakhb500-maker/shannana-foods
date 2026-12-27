@@ -198,6 +198,9 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CurrencyId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DeliveryZoneId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -239,7 +242,82 @@ namespace Erp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CurrencyId");
 
+                    b.HasIndex("DeliveryZoneId");
+
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("Erp.Domain.Entities.CustomerAddress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeliveryZoneId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Phone2")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryZoneId");
+
+                    b.HasIndex("Phone");
+
+                    b.HasIndex("Phone2");
+
+                    b.HasIndex("CustomerId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CustomerAddresses");
                 });
 
             modelBuilder.Entity("Erp.Domain.Entities.CustomerReceipt", b =>
@@ -408,6 +486,9 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.Property<int?>("SalesOrderId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ShipToAddressId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -435,6 +516,8 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .HasFilter("[Number] IS NOT NULL");
 
                     b.HasIndex("SalesOrderId");
+
+                    b.HasIndex("ShipToAddressId");
 
                     b.HasIndex("WarehouseId");
 
@@ -484,6 +567,62 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.ToTable("DeliveryNoteLines", t =>
                         {
                             t.HasCheckConstraint("CK_DeliveryNoteLine_Qty", "[Quantity] > 0 AND [UnitPrice] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Domain.Entities.DeliveryZone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DeliveryDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryZones", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryZone_Days", "[DeliveryDays] >= 0 AND [DeliveryDays] <= 127");
                         });
                 });
 
@@ -1216,6 +1355,13 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal?>("PackSize")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("PackUnitId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("ReorderLevel")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -1248,9 +1394,14 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("PackUnitId");
+
                     b.HasIndex("UnitId");
 
-                    b.ToTable("Items");
+                    b.ToTable("Items", t =>
+                        {
+                            t.HasCheckConstraint("CK_Item_Pack", "([PackUnitId] IS NULL AND [PackSize] IS NULL) OR ([PackUnitId] IS NOT NULL AND [PackSize] IS NOT NULL AND [PackSize] > 0 AND [PackUnitId] <> [UnitId])");
+                        });
                 });
 
             modelBuilder.Entity("Erp.Domain.Entities.ItemCategory", b =>
@@ -2004,6 +2155,9 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("RequiredDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("ShipToAddressId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -2024,6 +2178,8 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasFilter("[Number] IS NOT NULL");
+
+                    b.HasIndex("ShipToAddressId");
 
                     b.HasIndex("CustomerId", "Date");
 
@@ -3153,6 +3309,25 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("CurrencyId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Domain.Entities.DeliveryZone", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryZoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Erp.Domain.Entities.CustomerAddress", b =>
+                {
+                    b.HasOne("Erp.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Erp.Domain.Entities.DeliveryZone", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryZoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Erp.Domain.Entities.CustomerReceipt", b =>
@@ -3207,6 +3382,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.HasOne("Erp.Domain.Entities.SalesOrder", null)
                         .WithMany()
                         .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Domain.Entities.CustomerAddress", null)
+                        .WithMany()
+                        .HasForeignKey("ShipToAddressId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Erp.Domain.Entities.Warehouse", null)
@@ -3382,6 +3562,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.HasOne("Erp.Domain.Entities.ItemCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Domain.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("PackUnitId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Erp.Domain.Entities.Unit", null)
@@ -3595,6 +3780,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Erp.Domain.Entities.CustomerAddress", null)
+                        .WithMany()
+                        .HasForeignKey("ShipToAddressId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Erp.Domain.Entities.SalesOrderLine", b =>

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, forkJoin, map } from 'rxjs';
 import { Api } from './api';
 import { I18n } from './i18n';
-import { AccountDto, LookupCurrency, LookupCustomer, LookupDriver, LookupItem, LookupSupplier, LookupVehicle, LookupWarehouse } from './models';
+import { AccountDto, LookupCurrency, LookupCustomer, LookupDriver, LookupItem, LookupSupplier, LookupUnit, LookupVehicle, LookupWarehouse } from './models';
 
 export type LookupKind = 'items' | 'suppliers' | 'customers' | 'warehouses';
 
@@ -20,6 +20,7 @@ export class Lookups {
   readonly drivers = signal<LookupDriver[]>([]);
   readonly vehicles = signal<LookupVehicle[]>([]);
   readonly accounts = signal<AccountDto[]>([]);
+  readonly units = signal<LookupUnit[]>([]);
   readonly activeItems = computed(() => this.items().filter((i) => i.isActive));
   readonly activeWarehouses = computed(() => this.warehouses().filter((w) => w.isActive));
   readonly activeSuppliers = computed(() => this.suppliers().filter((s) => s.isActive));
@@ -80,6 +81,28 @@ export class Lookups {
     this.api.list<LookupDriver>('drivers', { pageSize: 500 }).subscribe((r) => this.drivers.set(r.items));
     this.api.list<LookupVehicle>('vehicles', { pageSize: 500 }).subscribe((r) => this.vehicles.set(r.items));
     this.api.list<AccountDto>('accounts', { pageSize: 500, postableOnly: true }).subscribe((r) => this.accounts.set(r.items));
+    this.api.list<LookupUnit>('units', { pageSize: 200 }).subscribe((r) => this.units.set(r.items));
+  }
+
+  unitName(id: number | null | undefined): string {
+    const u = this.units().find((x) => x.id === id);
+    return u ? this.i18n.name(u) || u.code : '';
+  }
+
+  /**
+   * A base-unit quantity as whole packs and the rest, e.g. 245 pieces at 24 a carton = "10 كرتونة + 5 قطعة".
+   * Empty when the item has no pack, so callers show the plain quantity alone.
+   */
+  packText(quantity: number, packSize: number | null | undefined, packUnitId: number | null | undefined, unitId: number | null | undefined): string {
+    if (!packSize || packSize <= 0 || !packUnitId) return '';
+    const packs = Math.trunc(quantity / packSize);
+    const loose = Math.round((quantity - packs * packSize) * 10000) / 10000;
+    // same (Latin) digits as the quantity printed next to it
+    const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
+    const parts: string[] = [];
+    if (packs) parts.push(`${fmt(packs)} ${this.unitName(packUnitId)}`);
+    if (loose || !packs) parts.push(`${fmt(loose)} ${this.unitName(unitId)}`);
+    return parts.join(' + ');
   }
 
   itemLabel(id: number | null | undefined): string {

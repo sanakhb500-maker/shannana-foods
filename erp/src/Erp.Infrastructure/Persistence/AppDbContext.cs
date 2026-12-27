@@ -22,6 +22,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
+    public DbSet<DeliveryZone> DeliveryZones => Set<DeliveryZone>();
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
@@ -131,6 +133,10 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.Barcode).HasMaxLength(50);
             e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<ItemCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.PackUnitId).OnDelete(DeleteBehavior.Restrict);
+            // a pack is a pack unit AND a size, both or neither; and it is a different unit from the base one
+            e.ToTable(t => t.HasCheckConstraint("CK_Item_Pack",
+                "([PackUnitId] IS NULL AND [PackSize] IS NULL) OR ([PackUnitId] IS NOT NULL AND [PackSize] IS NOT NULL AND [PackSize] > 0 AND [PackUnitId] <> [UnitId])"));
         });
 
         b.Entity<Warehouse>(e =>
@@ -167,6 +173,34 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.TaxNumber).HasMaxLength(50);
             e.Property(x => x.Type).HasConversion<int>();
             e.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<DeliveryZone>().WithMany().HasForeignKey(x => x.DeliveryZoneId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<DeliveryZone>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.NameAr).HasMaxLength(200);
+            e.Property(x => x.NameEn).HasMaxLength(200);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.Property(x => x.DeliveryDays).HasConversion<int>();
+            e.ToTable(t => t.HasCheckConstraint("CK_DeliveryZone_Days", "[DeliveryDays] >= 0 AND [DeliveryDays] <= 127"));
+        });
+
+        b.Entity<CustomerAddress>(e =>
+        {
+            e.HasIndex(x => new { x.CustomerId, x.Name }).IsUnique();
+            e.HasIndex(x => x.Phone);
+            e.HasIndex(x => x.Phone2);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.ContactName).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Phone2).HasMaxLength(30);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<DeliveryZone>().WithMany().HasForeignKey(x => x.DeliveryZoneId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Driver>(e =>
@@ -363,6 +397,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.Notes).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<int>();
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerAddress>().WithMany().HasForeignKey(x => x.ShipToAddressId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesOrderId).OnDelete(DeleteBehavior.Cascade);
             e.ToTable(t => t.HasCheckConstraint("CK_SalesOrder_Rate", "[ExchangeRate] > 0"));
@@ -387,6 +422,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.Notes).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<int>();
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerAddress>().WithMany().HasForeignKey(x => x.ShipToAddressId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);

@@ -49,6 +49,9 @@ export class DocPage implements OnInit {
   readonly doc = signal<Doc | null>(null);
   readonly busy = signal(false);
   readonly orderOptions = signal<Row[]>([]);
+  /** Branches of the document's customer, for a ship-to field. */
+  readonly shipToOptions = signal<Row[]>([]);
+  private readonly hasShipTo = this.cfg.fields.some((f) => f.options === 'shipTo');
   /** Open invoices of the document's party in the document's currency: what a payment / receipt can be allocated to. */
   readonly openInvoices = signal<OpenInvoice[]>([]);
   allocMap: Record<string, number | null> = {};
@@ -162,6 +165,8 @@ export class DocPage implements OnInit {
       case 'currencies': return this.lookups.currencies().filter((c) => c.isActive || c.id === selected).map((c) => ({ value: c.id, label: `${c.code} — ${this.i18n.name(c)}` }));
       case 'orders': return this.orderOptions().map((o) => ({ value: o['id'], label: `${o['number']} · ${o['date']}` }));
       case 'methods': return ['Cash', 'BankTransfer', 'Cheque'].map((m) => ({ value: m, label: this.i18n.t('pm.' + m) }));
+      case 'shipTo': return this.shipToOptions().filter((b) => b['isActive'] || b['id'] === selected)
+        .map((b) => ({ value: b['id'], label: [b['name'], b['city'], b['address']].filter((x) => !!x).join(' — ') }));
       default: return [];
     }
   }
@@ -213,6 +218,10 @@ export class DocPage implements OnInit {
     if (key === 'currencyId' || key === 'date') this.refreshRate(d);
     if (this.cfg.allocations && (key === this.cfg.partyKey || key === 'currencyId')) this.resetAllocations();
     if (key === this.cfg.partyKey) {
+      if (this.hasShipTo) {
+        d['shipToAddressId'] = null;
+        this.loadShipTo(d[this.pk]);
+      }
       if (this.cfg.order) {
         d[this.cfg.order.idKey] = null;
         this.loadOrderOptions(d[this.pk]);
@@ -243,6 +252,15 @@ export class DocPage implements OnInit {
     });
   }
 
+  /** All branches of the customer (inactive ones too, so an old document still shows its branch; only active ones are offered). */
+  private loadShipTo(customerId: number | null): void {
+    if (!this.hasShipTo || !customerId) {
+      this.shipToOptions.set([]);
+      return;
+    }
+    this.api.list<Row>('customeraddresses', { customerId, pageSize: 200, activeOnly: false }).subscribe((r) => this.shipToOptions.set(r.items));
+  }
+
   private loadOrderOptions(partyId: number | null): void {
     const link = this.cfg.order;
     if (!link || !partyId) {
@@ -262,6 +280,10 @@ export class DocPage implements OnInit {
         d[this.pk] = order[this.pk];
         d['currencyId'] = order['currencyId'];
         d['exchangeRate'] = order['exchangeRate'];
+        if (this.hasShipTo) {
+          d['shipToAddressId'] = order['shipToAddressId'] ?? null; // goods go where the order says, unless changed here
+          this.loadShipTo(order[this.pk]);
+        }
         const lines = order.lines
           .map((l) => ({ ...(link.lineKey ? { [link.lineKey]: l['id'] } : {}), itemId: l['itemId'], quantity: link.remaining(l), unitPrice: link.price ? link.price(l) : l['unitPrice'],
             ...(this.cfg.lineDiscount ? { discountPercent: l['discountPercent'] ?? 0 } : {}) }))
@@ -298,6 +320,7 @@ export class DocPage implements OnInit {
   openNew(): void {
     this.message.set('');
     this.orderOptions.set([]);
+    this.shipToOptions.set([]);
     this.doc.set(this.blank());
   }
 
@@ -316,6 +339,7 @@ export class DocPage implements OnInit {
       next: (d) => {
         this.doc.set(d);
         this.loadOrderOptions(d[this.pk]);
+        this.loadShipTo(d[this.pk]);
         this.initAllocations(d);
         // an order that is no longer "Confirmed" would be missing from the options: make sure the linked one shows
         const oid = this.orderId(d);
